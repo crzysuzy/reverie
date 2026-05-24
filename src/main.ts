@@ -1,6 +1,7 @@
 import { Application, Container } from 'pixi.js';
 import { GameLoop } from './core/GameLoop';
 import { Time } from './core/Time';
+import { Input } from './input/Input';
 
 async function start() {
   const app = new Application();
@@ -15,6 +16,8 @@ async function start() {
   const host = document.getElementById('app');
   if (!host) throw new Error('#app element missing');
   host.appendChild(app.canvas);
+
+  Input.attach();
 
   // Single root container for now; scenes will be swapped into here in M1.4.
   const sceneRoot = new Container();
