@@ -15,4 +15,7 @@ async function start() {
   host.appendChild(app.canvas);
 }
 
-start();
+start().catch((err) => {
+  console.error(err);
+  document.body.textContent = 'Failed to start. See console for details.';
+});
