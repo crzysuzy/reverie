@@ -1,8 +1,9 @@
-import { Container } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import { Scene } from './Scene';
 import { Player } from '../entities/Player';
 import { ScreenShake } from '../fx/ScreenShake';
 import { ParticleSystem } from '../fx/Particles';
+import { HitFlash } from '../fx/HitFlash';
 import { Input } from '../input/Input';
 import { Vec2 } from '../util/Vec2';
 
@@ -11,10 +12,17 @@ export class GameScene implements Scene {
   private player = new Player();
   private shake = new ScreenShake();
   private particles = new ParticleSystem(300);
+  private debugEnemy: Graphics;
   private baseX = 0;
   private baseY = 0;
 
+  constructor() {
+    this.debugEnemy = new Graphics().circle(0, 0, 20).fill(0xc04060);
+    this.debugEnemy.position.set(120, 0);
+  }
+
   enter(): void {
+    this.root.addChild(this.debugEnemy);
     this.root.addChild(this.player.view);
     this.root.addChild(this.particles.container);
     this.recenter();
@@ -34,10 +42,11 @@ export class GameScene implements Scene {
     this.player.update(dt);
     this.shake.update(dt);
     this.particles.update(dt);
+    HitFlash.update(dt);
 
-    // DEBUG keys
     if (Input.wasPressed('KeyJ')) this.shake.pulse(20);
     if (Input.wasPressed('KeyK')) this.particles.burst(new Vec2(0, 0), 25);
+    if (Input.wasPressed('KeyL')) HitFlash.flash(this.debugEnemy);
   }
 
   render(alpha: number): void {
