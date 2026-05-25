@@ -29,6 +29,7 @@ import { Mutation, composePlan, HitContext, KillContext } from '../abilities/Mut
 import { ALL_MUTATIONS } from '../content/mutations';
 import { MutationDeck } from '../abilities/MutationDeck';
 import { MutationPicker } from '../ui/MutationPicker';
+import { blendColors } from '../util/colorBlend';
 
 export class GameScene implements Scene {
   readonly root = new Container();
@@ -218,6 +219,12 @@ export class GameScene implements Scene {
   /** Recompute currentPlan from the active mutation stack. Call after pick. */
   private recomposePlan(): void {
     this.currentPlan = composePlan(baseShotPlan(), this.activeMutations);
+    if (this.activeMutations.length > 0) {
+      this.currentPlan = {
+        ...this.currentPlan,
+        color: blendColors(this.activeMutations.map((m) => m.color)),
+      };
+    }
   }
 
   /** Apply a newly-picked mutation: store it, recompose the plan, remove from deck. */
