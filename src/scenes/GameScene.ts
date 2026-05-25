@@ -2,6 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import { Scene } from './Scene';
 import { Player } from '../entities/Player';
 import { Projectile } from '../entities/Projectile';
+import { EnemyProjectile } from '../entities/EnemyProjectile';
 import { Husk } from '../entities/enemies/Husk';
 import { Mote } from '../entities/enemies/Mote';
 import { Splinter } from '../entities/enemies/Splinter';
@@ -29,12 +30,14 @@ export class GameScene implements Scene {
   private damageNumbers = new DamageNumberSystem(40);
   private crosshair: Graphics;
   private projectiles = new Pool<Projectile>(80, () => new Projectile());
+  private enemyProjectiles = new Pool<EnemyProjectile>(40, () => new EnemyProjectile());
   private husks = new Pool<Husk>(40, () => new Husk());
   private motes = new Pool<Mote>(80, () => new Mote());
   private splinters = new Pool<Splinter>(20, () => new Splinter());
   private effigies = new Pool<Effigy>(10, () => new Effigy());
   private projectileLayer = new Container();
   private enemyLayer = new Container();
+  private enemyProjectileLayer = new Container();
   private collisions = new CollisionSystem();
   private combat = new CombatSystem();
   private hud = new HUD();
@@ -57,6 +60,7 @@ export class GameScene implements Scene {
     this.world.addChild(this.enemyLayer);
     this.world.addChild(this.player.view);
     this.world.addChild(this.projectileLayer);
+    this.world.addChild(this.enemyProjectileLayer);
     this.world.addChild(this.particles.container);
     this.world.addChild(this.damageNumbers.container);
     this.world.addChild(this.crosshair);
@@ -215,6 +219,23 @@ export class GameScene implements Scene {
     }
   }
 
+  /** For each enemy projectile overlapping the player: apply damage and expire the projectile. */
+  private handleEnemyProjectileHitsOnPlayer(): void {
+    const active: EnemyProjectile[] = [];
+    this.enemyProjectiles.forEachActive((p) => active.push(p));
+    if (active.length === 0) return;
+    const pairs = this.collisions.pairs(active, [this.player]);
+    for (const [proj, player] of pairs) {
+      if (!proj.active) continue;
+      const applied = player.damage(proj.damage);
+      if (applied) {
+        this.shake.pulse(8);
+      }
+      proj.expire();
+      this.enemyProjectiles.release(proj);
+    }
+  }
+
   private showDimOverlay(): void {
     if (!this.dimOverlay) return;
     this.dimOverlay.clear();
@@ -252,6 +273,10 @@ export class GameScene implements Scene {
       if (!p.update(dt)) this.projectiles.release(p);
     });
 
+    this.enemyProjectiles.forEachActive((p) => {
+      if (!p.update(dt)) this.enemyProjectiles.release(p);
+    });
+
     this.husks.forEachActive((h) => h.update(dt, this.player.pos));
     this.motes.forEachActive((m) => m.update(dt, this.player.pos));
     this.splinters.forEachActive((s) => s.update(dt, this.player.pos));
@@ -273,6 +298,7 @@ export class GameScene implements Scene {
     this.handleEnemyHitsOnPlayer(this.motes);
     this.handleEnemyHitsOnPlayer(this.splinters);
     this.handleEnemyHitsOnPlayer(this.effigies);
+    this.handleEnemyProjectileHitsOnPlayer();
 
     this.hud.setHpFraction(this.player.health.fraction());
     this.hud.setRunTime(this.runTime);
@@ -285,6 +311,7 @@ export class GameScene implements Scene {
   render(alpha: number): void {
     this.player.render(alpha);
     this.projectiles.forEachActive((p) => p.render(alpha));
+    this.enemyProjectiles.forEachActive((p) => p.render(alpha));
     this.husks.forEachActive((h) => h.render(alpha));
     this.motes.forEachActive((m) => m.render(alpha));
     this.splinters.forEachActive((s) => s.render(alpha));
