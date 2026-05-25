@@ -3,6 +3,7 @@ import { Scene } from './Scene';
 import { Player } from '../entities/Player';
 import { Projectile } from '../entities/Projectile';
 import { Husk } from '../entities/enemies/Husk';
+import { Enemy } from '../entities/enemies/Enemy';
 import { ScreenShake } from '../fx/ScreenShake';
 import { ParticleSystem } from '../fx/Particles';
 import { HitFlash } from '../fx/HitFlash';
@@ -16,8 +17,8 @@ import { HUD } from '../ui/HUD';
 
 export class GameScene implements Scene {
   readonly root = new Container();
-  private world = new Container();  // shakes
-  private ui = new Container();     // does not shake
+  private world = new Container();
+  private ui = new Container();
 
   private player = new Player();
   private shake = new ScreenShake();
@@ -101,9 +102,74 @@ export class GameScene implements Scene {
     }
   }
 
+  /**
+   * For each (projectile, enemy) pair that overlaps: apply damage with FX callbacks,
+   * expire and release the projectile.
+   *
+   * onAfterKill (optional) runs at the killed enemy's position before despawn —
+   * used by Splinter to spawn 2 child Motes (in M3.3).
+   */
+  private handleProjectileHits<T extends Enemy>(
+    pool: Pool<T>,
+    killColor: number,
+    projectiles: Projectile[],
+    onAfterKill?: (pos: Vec2) => void,
+  ): void {
+    const active: T[] = [];
+    pool.forEachActive((e) => active.push(e));
+    if (active.length === 0) return;
+    const pairs = this.collisions.pairs(projectiles, active);
+    for (const [proj, enemy] of pairs) {
+      if (!proj.active || enemy.health.isDead()) continue;
+      const enemyRef = enemy;
+      const damage = proj.damage;
+      this.combat.hit(enemy, damage, {
+        onHit: () => {
+          HitFlash.flash(enemyRef.view);
+          this.damageNumbers.spawn(enemyRef.pos, damage, 0xffe066);
+        },
+        onKill: () => {
+          this.particles.burst(enemyRef.pos, 18, killColor);
+          this.shake.pulse(12);
+          if (onAfterKill) onAfterKill(new Vec2(enemyRef.pos.x, enemyRef.pos.y));
+          enemyRef.despawn();
+          pool.release(enemyRef);
+        },
+      });
+      proj.expire();
+      this.projectiles.release(proj);
+    }
+  }
+
+  /**
+   * For each enemy overlapping the player: apply contact damage if the player is
+   * not invulnerable. Light screen-shake on applied hits.
+   */
+  private handleEnemyHitsOnPlayer<T extends Enemy & { contactDamage: number }>(
+    pool: Pool<T>,
+  ): void {
+    const active: T[] = [];
+    pool.forEachActive((e) => active.push(e));
+    if (active.length === 0) return;
+    const pairs = this.collisions.pairs(active, [this.player]);
+    for (const [enemy, player] of pairs) {
+      if (enemy.health.isDead()) continue;
+      if (player.damage(enemy.contactDamage)) {
+        this.shake.pulse(8);
+      }
+    }
+  }
+
+  private showDimOverlay(): void {
+    if (!this.dimOverlay) return;
+    this.dimOverlay.clear();
+    this.dimOverlay
+      .rect(0, 0, window.innerWidth, window.innerHeight)
+      .fill({ color: 0x000000, alpha: 0.5 });
+    this.dimOverlay.visible = true;
+  }
+
   update(dt: number): void {
-    // Player dead → freeze gameplay. FX (shake, particles, damage numbers) still tick
-    // so any in-flight effects finish gracefully.
     if (this.player.health.isDead()) {
       this.shake.update(dt);
       this.particles.update(dt);
@@ -128,45 +194,14 @@ export class GameScene implements Scene {
       if (!p.update(dt)) this.projectiles.release(p);
     });
 
-    this.husks.forEachActive((h) => {
-      h.update(dt, this.player.pos);
-    });
+    this.husks.forEachActive((h) => h.update(dt, this.player.pos));
 
     const activeProjectiles: Projectile[] = [];
     this.projectiles.forEachActive((p) => activeProjectiles.push(p));
-    const activeHusks: Husk[] = [];
-    this.husks.forEachActive((h) => activeHusks.push(h));
 
-    const projVsHusk = this.collisions.pairs(activeProjectiles, activeHusks);
-    for (const [proj, husk] of projVsHusk) {
-      if (!proj.active || husk.health.isDead()) continue;
-      this.combat.hit(husk, proj.damage);
-      proj.expire();
-      this.projectiles.release(proj);
-    }
+    this.handleProjectileHits(this.husks, 0xc04060, activeProjectiles);
+    this.handleEnemyHitsOnPlayer(this.husks);
 
-    const huskVsPlayer = this.collisions.pairs(activeHusks, [this.player]);
-    for (const [husk, player] of huskVsPlayer) {
-      if (husk.health.isDead()) continue;
-      const applied = player.damage(husk.contactDamage);
-      if (applied) {
-        this.shake.pulse(8);
-      }
-    }
-
-    for (const ev of this.combat.drain()) {
-      const target = ev.target as Husk;
-      HitFlash.flash(target.view);
-      this.damageNumbers.spawn(target.pos, ev.damage, 0xffe066);
-      if (ev.killed) {
-        this.particles.burst(target.pos, 18, 0xc04060);
-        this.shake.pulse(12);
-        target.despawn();
-        this.husks.release(target);
-      }
-    }
-
-    // HUD updates
     this.hud.setHpFraction(this.player.health.fraction());
     this.hud.setRunTime(this.runTime);
     this.hud.setCastCooldown(this.player.primary.cooldownFraction());
@@ -175,25 +210,14 @@ export class GameScene implements Scene {
     if (Input.wasPressed('KeyK')) this.particles.burst(new Vec2(0, 0), 25);
   }
 
-  private showDimOverlay(): void {
-    if (!this.dimOverlay) return;
-    this.dimOverlay.clear();
-    this.dimOverlay
-      .rect(0, 0, window.innerWidth, window.innerHeight)
-      .fill({ color: 0x000000, alpha: 0.5 });
-    this.dimOverlay.visible = true;
-  }
-
   render(alpha: number): void {
     this.player.render(alpha);
     this.projectiles.forEachActive((p) => p.render(alpha));
     this.husks.forEachActive((h) => h.render(alpha));
 
-    // Shake only the world layer
     const o = this.shake.currentOffset();
     this.world.position.set(this.baseX + o.x, this.baseY + o.y);
 
-    // Crosshair lives in world coords (sibling of player), uses unshaken base
     const m = Input.mousePos();
     this.crosshair.position.set(m.x - this.baseX, m.y - this.baseY);
   }
