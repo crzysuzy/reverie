@@ -41,4 +41,24 @@ describe('Input', () => {
     Input._handleKeyDown('KeyW');
     expect(Input.isDown('KeyW')).toBe(true);
   });
+
+  it('tracks mouse position via internal handler', () => {
+    Input._handleMouseMove(123, 456);
+    const p = Input.mousePos();
+    expect(p.x).toBe(123);
+    expect(p.y).toBe(456);
+  });
+
+  it('reports Mouse0 (LMB) as a held key', () => {
+    Input._handleMouseDown(0);
+    expect(Input.isDown('Mouse0')).toBe(true);
+    Input._handleMouseUp(0);
+    expect(Input.isDown('Mouse0')).toBe(false);
+  });
+
+  it('reports Mouse0 just-pressed (edge consumed on first query)', () => {
+    Input._handleMouseDown(0);
+    expect(Input.wasPressed('Mouse0')).toBe(true);
+    expect(Input.wasPressed('Mouse0')).toBe(false);
+  });
 });

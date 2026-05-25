@@ -13,6 +13,7 @@ export class GameScene implements Scene {
   private shake = new ScreenShake();
   private particles = new ParticleSystem(300);
   private debugEnemy: Graphics;
+  private crosshair: Graphics;
   private baseX = 0;
   private baseY = 0;
 
@@ -22,12 +23,17 @@ export class GameScene implements Scene {
     this.debugEnemy = new Graphics().circle(0, 0, 20).fill(0xffffff);
     this.debugEnemy.tint = 0xc04060;
     this.debugEnemy.position.set(120, 0);
+    this.crosshair = new Graphics()
+      .moveTo(-8, 0).lineTo(8, 0)
+      .moveTo(0, -8).lineTo(0, 8)
+      .stroke({ color: 0xffe066, width: 2, alpha: 0.7 });
   }
 
   enter(): void {
     this.root.addChild(this.debugEnemy);
     this.root.addChild(this.player.view);
     this.root.addChild(this.particles.container);
+    this.root.addChild(this.crosshair);
     this.recenter();
     window.addEventListener('resize', () => this.recenter());
   }
@@ -56,5 +62,9 @@ export class GameScene implements Scene {
     this.player.render(alpha);
     const o = this.shake.currentOffset();
     this.root.position.set(this.baseX + o.x, this.baseY + o.y);
+    // Crosshair lives in world coords (sibling of player). Convert screen→world
+    // using the unshaken base so the crosshair doesn't wobble during shake.
+    const m = Input.mousePos();
+    this.crosshair.position.set(m.x - this.baseX, m.y - this.baseY);
   }
 }

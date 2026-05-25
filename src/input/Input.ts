@@ -4,15 +4,24 @@ class InputManager {
   private held = new Set<string>();
   private justPressed = new Set<string>();
   private attached = false;
+  private mouseX = 0;
+  private mouseY = 0;
 
   attach(target: Window | HTMLElement = window): void {
     if (this.attached) return;
     this.attached = true;
     target.addEventListener('keydown', (e) => this._handleKeyDown((e as KeyboardEvent).code));
     target.addEventListener('keyup', (e) => this._handleKeyUp((e as KeyboardEvent).code));
+    target.addEventListener('mousemove', (e) => {
+      const me = e as MouseEvent;
+      this._handleMouseMove(me.clientX, me.clientY);
+    });
+    target.addEventListener('mousedown', (e) => this._handleMouseDown((e as MouseEvent).button));
+    target.addEventListener('mouseup', (e) => this._handleMouseUp((e as MouseEvent).button));
+    // Block the browser context menu on right-click so RMB can be used in-game.
+    target.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  // Underscore = internal/testing entry points; not part of public surface.
   _handleKeyDown(code: string): void {
     if (!this.held.has(code)) this.justPressed.add(code);
     this.held.add(code);
@@ -20,6 +29,21 @@ class InputManager {
 
   _handleKeyUp(code: string): void {
     this.held.delete(code);
+  }
+
+  _handleMouseMove(x: number, y: number): void {
+    this.mouseX = x;
+    this.mouseY = y;
+  }
+
+  _handleMouseDown(button: number): void {
+    const code = `Mouse${button}`;
+    if (!this.held.has(code)) this.justPressed.add(code);
+    this.held.add(code);
+  }
+
+  _handleMouseUp(button: number): void {
+    this.held.delete(`Mouse${button}`);
   }
 
   reset(): void {
@@ -31,7 +55,6 @@ class InputManager {
     return this.held.has(code);
   }
 
-  /** Returns true once for each key press; subsequent calls until next press return false. */
   wasPressed(code: string): boolean {
     if (this.justPressed.has(code)) {
       this.justPressed.delete(code);
@@ -40,7 +63,10 @@ class InputManager {
     return false;
   }
 
-  /** Normalized movement vector. Y is negative when up is pressed (screen coords). */
+  mousePos(): Vec2 {
+    return new Vec2(this.mouseX, this.mouseY);
+  }
+
   movement(): Vec2 {
     let x = 0;
     let y = 0;
