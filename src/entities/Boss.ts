@@ -5,6 +5,7 @@ import {
   BossPhase,
   phaseForHpFraction,
   radialBurstAngles,
+  spiralNextAngle,
 } from '../util/bossPatterns';
 
 const BOSS_HP = 600;
@@ -20,6 +21,9 @@ const PHASE2_BURST_INTERVAL = 1.5;
 const PHASE2_BURST_COUNT = 12;
 const PHASE2_SUMMON_INTERVAL = 4.0;
 const PHASE2_SUMMON_PER_TICK = 2;
+// Phase 3: Unraveling — continuous spiral fire.
+const PHASE3_FIRE_INTERVAL = 0.15;
+const PHASE3_SPIRAL_STEP = 0.4;
 
 const BOSS_PROJECTILE_SPEED = 250;
 const BOSS_PROJECTILE_DAMAGE = 10;
@@ -56,6 +60,7 @@ export class Boss {
   private phaseTimer = 0;
   private summonTimer = 0;
   private burstOffset = 0;
+  private spiralAngle = 0;
 
   constructor() {
     this.view = new Container();
@@ -76,6 +81,7 @@ export class Boss {
     this.phaseTimer = 0;
     this.summonTimer = 0;
     this.burstOffset = 0;
+    this.spiralAngle = 0;
     this.fireRequests = [];
     this.summonRequests = 0;
   }
@@ -111,8 +117,19 @@ export class Boss {
         this.summonTimer -= PHASE2_SUMMON_INTERVAL;
         this.summonRequests = PHASE2_SUMMON_PER_TICK;
       }
+    } else if (this.phase === 'unraveling') {
+      this.phaseTimer += dt;
+      while (this.phaseTimer >= PHASE3_FIRE_INTERVAL) {
+        this.phaseTimer -= PHASE3_FIRE_INTERVAL;
+        this.spiralAngle = spiralNextAngle(this.spiralAngle, PHASE3_SPIRAL_STEP);
+        this.fireRequests.push({
+          from: new Vec2(this.pos.x, this.pos.y),
+          direction: new Vec2(Math.cos(this.spiralAngle), Math.sin(this.spiralAngle)),
+          speed: BOSS_PROJECTILE_SPEED,
+          damage: BOSS_PROJECTILE_DAMAGE,
+        });
+      }
     }
-    // Phase 3 (unraveling) wired in M5.4.
   }
 
   private emitRadialBurst(count: number): void {

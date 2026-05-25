@@ -96,3 +96,44 @@ describe('Boss phase 2 — reaching', () => {
     expect(boss.summonRequests).toBe(0);
   });
 });
+
+describe('Boss phase 3 — unraveling', () => {
+  let boss: Boss;
+  beforeEach(() => {
+    boss = new Boss();
+    boss.spawn(new Vec2(0, 0));
+    // Drop to ~15% HP — solidly in phase 3.
+    boss.health.damage(boss.health.max * 0.85);
+    boss.update(0.01, new Vec2(0, 0));
+  });
+
+  it('is in unraveling phase', () => {
+    expect(boss.phase).toBe('unraveling');
+  });
+
+  it('fires a single projectile every 0.15s', () => {
+    boss.update(0.16, new Vec2(100, 0));
+    expect(boss.fireRequests.length).toBe(1);
+  });
+
+  it('fires multiple projectiles when dt covers multiple intervals', () => {
+    // dt=0.5 should trigger 3 fires (at 0.15, 0.30, 0.45).
+    boss.update(0.5, new Vec2(100, 0));
+    expect(boss.fireRequests.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('does not summon husks in phase 3', () => {
+    boss.update(5.0, new Vec2(100, 0));
+    expect(boss.summonRequests).toBe(0);
+  });
+
+  it('spiral projectile directions rotate (not all the same angle)', () => {
+    boss.update(0.5, new Vec2(100, 0));
+    const firstAngle = Math.atan2(boss.fireRequests[0]!.direction.y, boss.fireRequests[0]!.direction.x);
+    const lastAngle = Math.atan2(
+      boss.fireRequests[boss.fireRequests.length - 1]!.direction.y,
+      boss.fireRequests[boss.fireRequests.length - 1]!.direction.x,
+    );
+    expect(firstAngle).not.toBeCloseTo(lastAngle);
+  });
+});
