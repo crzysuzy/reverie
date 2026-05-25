@@ -2,6 +2,7 @@ import { Application, Container } from 'pixi.js';
 import { GameLoop } from './core/GameLoop';
 import { Time } from './core/Time';
 import { Input } from './input/Input';
+import { GameScene } from './scenes/GameScene';
 
 async function start() {
   const app = new Application();
@@ -19,19 +20,17 @@ async function start() {
 
   Input.attach();
 
-  // Single root container for now; scenes will be swapped into here in M1.4.
   const sceneRoot = new Container();
   app.stage.addChild(sceneRoot);
 
+  const scene = new GameScene();
+  await scene.enter();
+  sceneRoot.addChild(scene.root);
+
   let lastT = performance.now();
   const loop = new GameLoop(
-    (dt) => {
-      // gameplay update — empty for now, scenes wire in at M1.4
-      void dt;
-    },
-    (_alpha) => {
-      // render — PixiJS auto-renders via ticker; nothing to do until scenes exist
-    },
+    (dt) => scene.update(dt),
+    (alpha) => scene.render(alpha),
   );
 
   app.ticker.add(() => {
