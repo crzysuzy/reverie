@@ -6,10 +6,14 @@ const HP_HEIGHT = 18;
 const COOLDOWN_RADIUS = 22;
 const ESSENCE_BAR_WIDTH = 240;
 const ESSENCE_BAR_HEIGHT = 8;
-const ESSENCE_GAP = 8;             // spacing between HP bar and essence bar
+const ESSENCE_GAP = 8;
 const MUTATION_DOT_RADIUS = 6;
 const MUTATION_DOT_SPACING = 16;
-const MUTATION_ROW_GAP = 12;       // spacing between essence bar and mutation row
+const MUTATION_ROW_GAP = 12;
+const BOSS_BAR_WIDTH = 480;
+const BOSS_BAR_HEIGHT = 22;
+const BOSS_BAR_TOP_MARGIN = 24;
+const BOSS_BAR_COLOR = 0xc0203f; // crimson
 
 export class HUD {
   readonly container = new Container();
@@ -23,6 +27,10 @@ export class HUD {
   private essenceFg: Graphics;
   private essenceLabel: Text;
   private mutationRow: Container;
+  private bossBarGroup: Container;
+  private bossBarBg: Graphics;
+  private bossBarFg: Graphics;
+  private bossBarLabel: Text;
 
   constructor() {
     // HP bar (top-left).
@@ -42,7 +50,6 @@ export class HUD {
     });
     this.hpLabel.position.set(PAD + 6, PAD + 3);
 
-    // Essence bar (just below HP).
     const essenceY = PAD + HP_HEIGHT + ESSENCE_GAP;
     this.essenceBg = new Graphics()
       .rect(0, 0, ESSENCE_BAR_WIDTH, ESSENCE_BAR_HEIGHT)
@@ -61,18 +68,15 @@ export class HUD {
     });
     this.essenceLabel.position.set(PAD + ESSENCE_BAR_WIDTH + 6, essenceY - 2);
 
-    // Mutation icon row (below essence bar).
     this.mutationRow = new Container();
     this.mutationRow.position.set(PAD, essenceY + ESSENCE_BAR_HEIGHT + MUTATION_ROW_GAP);
 
-    // Timer (top-right).
     this.timerText = new Text({
       text: '0:00',
       style: { fill: 0xffffff, fontSize: 22, fontFamily: 'monospace' },
     });
     this.timerText.anchor.set(1, 0);
 
-    // Cooldown ring (bottom-left).
     this.cooldownIndicator = new Graphics();
     this.cooldownLabel = new Text({
       text: 'LMB',
@@ -80,12 +84,30 @@ export class HUD {
     });
     this.cooldownLabel.anchor.set(0.5);
 
+    // Boss HP bar — top center.
+    this.bossBarGroup = new Container();
+    this.bossBarBg = new Graphics()
+      .rect(0, 0, BOSS_BAR_WIDTH, BOSS_BAR_HEIGHT)
+      .fill({ color: 0x000000, alpha: 0.6 });
+    this.bossBarFg = new Graphics()
+      .rect(0, 0, BOSS_BAR_WIDTH, BOSS_BAR_HEIGHT)
+      .fill(BOSS_BAR_COLOR);
+    this.bossBarLabel = new Text({
+      text: 'THE WOUND',
+      style: { fill: 0xffffff, fontSize: 14, fontFamily: 'Arial', fontWeight: 'bold', letterSpacing: 2 },
+    });
+    this.bossBarLabel.anchor.set(0.5, 0);
+    this.bossBarLabel.position.set(BOSS_BAR_WIDTH / 2, -22);
+    this.bossBarGroup.addChild(this.bossBarBg, this.bossBarFg, this.bossBarLabel);
+    this.bossBarGroup.visible = false;
+
     this.container.addChild(
       this.hpBg, this.hpFg, this.hpLabel,
       this.essenceBg, this.essenceFg, this.essenceLabel,
       this.mutationRow,
       this.timerText,
       this.cooldownIndicator, this.cooldownLabel,
+      this.bossBarGroup,
     );
 
     this.resize(window.innerWidth, window.innerHeight);
@@ -116,13 +138,11 @@ export class HUD {
     }
   }
 
-  /** count of essences absorbed toward next pick; threshold = denominator for label. */
   setEssenceProgress(count: number, threshold: number): void {
     this.essenceFg.scale.x = Math.max(0, Math.min(1, count / threshold));
     this.essenceLabel.text = `${count}/${threshold}`;
   }
 
-  /** Replace the mutation icon row with one colored dot per active mutation. */
   setActiveMutations(colors: number[]): void {
     this.mutationRow.removeChildren();
     for (let i = 0; i < colors.length; i++) {
@@ -133,9 +153,20 @@ export class HUD {
     }
   }
 
+  /** Show/update the boss HP bar. Pass null when no boss is active. */
+  setBossHp(fraction: number | null): void {
+    if (fraction === null) {
+      this.bossBarGroup.visible = false;
+      return;
+    }
+    this.bossBarGroup.visible = true;
+    this.bossBarFg.scale.x = Math.max(0, Math.min(1, fraction));
+  }
+
   resize(width: number, height: number): void {
     this.timerText.position.set(width - PAD, PAD);
     this.cooldownIndicator.position.set(PAD + COOLDOWN_RADIUS, height - PAD - COOLDOWN_RADIUS);
     this.cooldownLabel.position.set(PAD + COOLDOWN_RADIUS, height - PAD - COOLDOWN_RADIUS);
+    this.bossBarGroup.position.set((width - BOSS_BAR_WIDTH) / 2, BOSS_BAR_TOP_MARGIN + 22);
   }
 }

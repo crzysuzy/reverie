@@ -631,6 +631,7 @@ export class GameScene implements Scene {
     this.hud.setCastCooldown(this.player.primary.cooldownFraction(this.currentPlan.cooldown));
     this.hud.setEssenceProgress(this.essenceTracker.getCount(), this.essenceTracker.threshold);
     this.hud.setActiveMutations(this.activeMutations.map((m) => m.color));
+    this.hud.setBossHp(this.boss && this.boss.active && !this.boss.health.isDead() ? this.boss.health.fraction() : null);
 
     // Debug FX keys retained (handy for testing without combat)
     if (Input.wasPressed('KeyJ')) this.shake.pulse(20);
