@@ -5,6 +5,7 @@ import { Projectile } from '../entities/Projectile';
 import { Husk } from '../entities/enemies/Husk';
 import { Mote } from '../entities/enemies/Mote';
 import { Splinter } from '../entities/enemies/Splinter';
+import { Effigy } from '../entities/enemies/Effigy';
 import { Enemy } from '../entities/enemies/Enemy';
 import { ScreenShake } from '../fx/ScreenShake';
 import { ParticleSystem } from '../fx/Particles';
@@ -31,6 +32,7 @@ export class GameScene implements Scene {
   private husks = new Pool<Husk>(40, () => new Husk());
   private motes = new Pool<Mote>(80, () => new Mote());
   private splinters = new Pool<Splinter>(20, () => new Splinter());
+  private effigies = new Pool<Effigy>(10, () => new Effigy());
   private projectileLayer = new Container();
   private enemyLayer = new Container();
   private collisions = new CollisionSystem();
@@ -128,6 +130,16 @@ export class GameScene implements Scene {
     s.spawn(at);
     if (!this.enemyLayer.children.includes(s.view)) {
       this.enemyLayer.addChild(s.view);
+    }
+  }
+
+  private spawnEffigy(): void {
+    const at = this.screenToWorld(Input.mousePos().x, Input.mousePos().y);
+    const e = this.effigies.acquire();
+    if (!e) return;
+    e.spawn(at);
+    if (!this.enemyLayer.children.includes(e.view)) {
+      this.enemyLayer.addChild(e.view);
     }
   }
 
@@ -234,6 +246,7 @@ export class GameScene implements Scene {
     if (Input.wasPressed('KeyG')) this.spawnHusk();
     if (Input.wasPressed('KeyH')) this.spawnMoteClump();
     if (Input.wasPressed('KeyU')) this.spawnSplinter();
+    if (Input.wasPressed('KeyI')) this.spawnEffigy();
 
     this.projectiles.forEachActive((p) => {
       if (!p.update(dt)) this.projectiles.release(p);
@@ -242,6 +255,7 @@ export class GameScene implements Scene {
     this.husks.forEachActive((h) => h.update(dt, this.player.pos));
     this.motes.forEachActive((m) => m.update(dt, this.player.pos));
     this.splinters.forEachActive((s) => s.update(dt, this.player.pos));
+    this.effigies.forEachActive((e) => e.update(dt, this.player.pos));
 
     const activeProjectiles: Projectile[] = [];
     this.projectiles.forEachActive((p) => activeProjectiles.push(p));
@@ -254,9 +268,11 @@ export class GameScene implements Scene {
       activeProjectiles,
       (pos) => this.spawnMotesAt(pos),
     );
+    this.handleProjectileHits(this.effigies, 0x804040, activeProjectiles);
     this.handleEnemyHitsOnPlayer(this.husks);
     this.handleEnemyHitsOnPlayer(this.motes);
     this.handleEnemyHitsOnPlayer(this.splinters);
+    this.handleEnemyHitsOnPlayer(this.effigies);
 
     this.hud.setHpFraction(this.player.health.fraction());
     this.hud.setRunTime(this.runTime);
@@ -272,6 +288,7 @@ export class GameScene implements Scene {
     this.husks.forEachActive((h) => h.render(alpha));
     this.motes.forEachActive((m) => m.render(alpha));
     this.splinters.forEachActive((s) => s.render(alpha));
+    this.effigies.forEachActive((e) => e.render(alpha));
 
     const o = this.shake.currentOffset();
     this.world.position.set(this.baseX + o.x, this.baseY + o.y);
