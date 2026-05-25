@@ -3,8 +3,11 @@ import { Vec2 } from '../util/Vec2';
 class InputManager {
   private held = new Set<string>();
   private justPressed = new Set<string>();
+  private attached = false;
 
   attach(target: Window | HTMLElement = window): void {
+    if (this.attached) return;
+    this.attached = true;
     target.addEventListener('keydown', (e) => this._handleKeyDown((e as KeyboardEvent).code));
     target.addEventListener('keyup', (e) => this._handleKeyUp((e as KeyboardEvent).code));
   }

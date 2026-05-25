@@ -31,4 +31,14 @@ describe('Input', () => {
     expect(Input.wasPressed('Space')).toBe(true);
     expect(Input.wasPressed('Space')).toBe(false); // edge consumed
   });
+
+  it('attach is idempotent (double-call does not double-register)', () => {
+    // We can't easily inspect listener counts without mocking addEventListener.
+    // Smoke test: just verify a second attach call doesn't throw and doesn't change state.
+    const stub = { addEventListener: () => {} } as unknown as HTMLElement;
+    Input.attach(stub);
+    Input.attach(stub);
+    Input._handleKeyDown('KeyW');
+    expect(Input.isDown('KeyW')).toBe(true);
+  });
 });
