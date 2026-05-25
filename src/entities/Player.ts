@@ -8,6 +8,7 @@ import { Health } from '../components/Health';
 const PLAYER_SPEED = 240;
 const PLAYER_RADIUS = 14;
 const PLAYER_MAX_HP = 100;
+const HIT_INVULN_TIME = 0.6;
 
 export class Player {
   readonly view: Container;
@@ -18,6 +19,7 @@ export class Player {
   health = new Health(PLAYER_MAX_HP);
   readonly radius = PLAYER_RADIUS;
   private body: Graphics;
+  private hitInvulnTimer = 0;
 
   constructor() {
     this.view = new Container();
@@ -26,11 +28,17 @@ export class Player {
     this.view.addChild(this.body);
   }
 
-  /** Apply damage unless dodge is granting i-frames. Returns true if damage was applied. */
+  /** True if the player can't take damage right now (dodging or in post-hit mercy window). */
+  isInvulnerable(): boolean {
+    return this.dodge.isInvulnerable() || this.hitInvulnTimer > 0;
+  }
+
+  /** Apply damage unless invulnerable. Returns true if damage was applied. */
   damage(amount: number): boolean {
-    if (this.dodge.isInvulnerable()) return false;
+    if (this.isInvulnerable()) return false;
     if (this.health.isDead()) return false;
     this.health.damage(amount);
+    this.hitInvulnTimer = HIT_INVULN_TIME;
     return true;
   }
 
@@ -42,6 +50,7 @@ export class Player {
     }
     this.dodge.update(dt);
     this.primary.update(dt);
+    if (this.hitInvulnTimer > 0) this.hitInvulnTimer -= dt;
 
     const moveInput = Input.movement().scale(PLAYER_SPEED);
     const dash = this.dodge.currentVelocity();
@@ -53,7 +62,7 @@ export class Player {
     const x = this.prevPos.x + (this.pos.x - this.prevPos.x) * alpha;
     const y = this.prevPos.y + (this.pos.y - this.prevPos.y) * alpha;
     this.view.position.set(x, y);
-    // Body geometry is white; tint produces yellow normally, white during i-frames.
-    this.body.tint = this.dodge.isInvulnerable() ? 0xffffff : 0xffe066;
+    // White during any i-frame state (dodge or post-hit mercy), yellow otherwise.
+    this.body.tint = this.isInvulnerable() ? 0xffffff : 0xffe066;
   }
 }
