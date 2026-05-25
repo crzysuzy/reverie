@@ -3,6 +3,7 @@ import { Scene } from './Scene';
 import { Player } from '../entities/Player';
 import { Projectile } from '../entities/Projectile';
 import { EnemyProjectile } from '../entities/EnemyProjectile';
+import { Essence } from '../entities/Essence';
 import { Husk } from '../entities/enemies/Husk';
 import { Mote } from '../entities/enemies/Mote';
 import { Splinter } from '../entities/enemies/Splinter';
@@ -35,6 +36,7 @@ export class GameScene implements Scene {
 
   private projectiles = new Pool<Projectile>(80, () => new Projectile());
   private enemyProjectiles = new Pool<EnemyProjectile>(40, () => new EnemyProjectile());
+  private essences = new Pool<Essence>(300, () => new Essence());
   private husks = new Pool<Husk>(40, () => new Husk());
   private motes = new Pool<Mote>(80, () => new Mote());
   private splinters = new Pool<Splinter>(20, () => new Splinter());
@@ -43,6 +45,7 @@ export class GameScene implements Scene {
 
   private projectileLayer = new Container();
   private enemyProjectileLayer = new Container();
+  private essenceLayer = new Container();
   private enemyLayer = new Container();
   private collisions = new CollisionSystem();
   private combat = new CombatSystem();
@@ -68,6 +71,7 @@ export class GameScene implements Scene {
     this.world.addChild(this.player.view);
     this.world.addChild(this.projectileLayer);
     this.world.addChild(this.enemyProjectileLayer);
+    this.world.addChild(this.essenceLayer);
     this.world.addChild(this.particles.container);
     this.world.addChild(this.damageNumbers.container);
     this.world.addChild(this.crosshair);
@@ -168,6 +172,16 @@ export class GameScene implements Scene {
     }
   }
 
+  /** Drop an essence at a position. Called from every enemy's onKill callback. */
+  private dropEssence(pos: Vec2): void {
+    const e = this.essences.acquire();
+    if (!e) return;
+    e.spawn(pos);
+    if (!this.essenceLayer.children.includes(e.view)) {
+      this.essenceLayer.addChild(e.view);
+    }
+  }
+
   private handleProjectileHits<T extends Enemy>(
     pool: Pool<T>,
     killColor: number,
@@ -190,6 +204,7 @@ export class GameScene implements Scene {
         onKill: () => {
           this.particles.burst(enemyRef.pos, 18, killColor);
           this.shake.pulse(12);
+          this.dropEssence(new Vec2(enemyRef.pos.x, enemyRef.pos.y));
           if (onAfterKill) onAfterKill(new Vec2(enemyRef.pos.x, enemyRef.pos.y));
           enemyRef.despawn();
           pool.release(enemyRef);
@@ -275,6 +290,9 @@ export class GameScene implements Scene {
     this.enemyProjectiles.forEachActive((p) => {
       if (!p.update(dt)) this.enemyProjectiles.release(p);
     });
+    this.essences.forEachActive((e) => {
+      if (!e.update(dt, this.player.pos)) this.essences.release(e);
+    });
 
     // Update enemies
     this.husks.forEachActive((h) => h.update(dt, this.player.pos));
@@ -328,6 +346,7 @@ export class GameScene implements Scene {
     this.player.render(alpha);
     this.projectiles.forEachActive((p) => p.render(alpha));
     this.enemyProjectiles.forEachActive((p) => p.render(alpha));
+    this.essences.forEachActive((e) => e.render(alpha));
     this.husks.forEachActive((h) => h.render(alpha));
     this.motes.forEachActive((m) => m.render(alpha));
     this.splinters.forEachActive((s) => s.render(alpha));
