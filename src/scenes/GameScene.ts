@@ -23,6 +23,8 @@ import { SpawnSystem } from '../systems/SpawnSystem';
 import { EssenceTracker } from '../systems/EssenceTracker';
 import { EnemyType } from '../content/waveSchedule';
 import { HUD } from '../ui/HUD';
+import { ShotPlan, baseShotPlan } from '../abilities/ShotPlan';
+import { ProjectileConfig } from '../entities/Projectile';
 
 export class GameScene implements Scene {
   readonly root = new Container();
@@ -52,6 +54,8 @@ export class GameScene implements Scene {
   private collisions = new CollisionSystem();
   private combat = new CombatSystem();
   private spawner = new SpawnSystem();
+  /** Current ShotPlan — base for now; mutations transform this in M4.4+. */
+  private currentPlan: ShotPlan = baseShotPlan();
   private hud = new HUD();
   private baseX = 0;
   private baseY = 0;
@@ -105,13 +109,28 @@ export class GameScene implements Scene {
 
   private fireProjectile(): void {
     const target = this.screenToWorld(Input.mousePos().x, Input.mousePos().y);
-    const shot = this.player.primary.tryCast(this.player.pos, target);
-    if (!shot) return;
-    const p = this.projectiles.acquire();
-    if (!p) return;
-    p.fire(shot.from, shot.direction, shot.speed, shot.damage);
-    if (!this.projectileLayer.children.includes(p.view)) {
-      this.projectileLayer.addChild(p.view);
+    const result = this.player.primary.tryCast(this.player.pos, target, this.currentPlan);
+    if (!result) return;
+    const cfg: ProjectileConfig = {
+      radius: this.currentPlan.projectileRadius,
+      color: this.currentPlan.color,
+      pierce: this.currentPlan.pierce,
+      homing: this.currentPlan.homing,
+      splitOnHit: this.currentPlan.splitOnHit,
+    };
+    const { count, spreadAngle, damage, speed } = this.currentPlan;
+    const baseAngle = Math.atan2(result.aim.y, result.aim.x);
+    // For count==1, fire straight; for count>1, fan out spreadAngle total.
+    for (let i = 0; i < count; i++) {
+      const t = count === 1 ? 0 : i / (count - 1) - 0.5; // -0.5 .. +0.5
+      const angle = baseAngle + t * spreadAngle;
+      const dir = new Vec2(Math.cos(angle), Math.sin(angle));
+      const p = this.projectiles.acquire();
+      if (!p) return;
+      p.fire(result.from, dir, speed, damage, cfg);
+      if (!this.projectileLayer.children.includes(p.view)) {
+        this.projectileLayer.addChild(p.view);
+      }
     }
   }
 
@@ -358,7 +377,7 @@ export class GameScene implements Scene {
     // HUD
     this.hud.setHpFraction(this.player.health.fraction());
     this.hud.setRunTime(this.runTime);
-    this.hud.setCastCooldown(this.player.primary.cooldownFraction());
+    this.hud.setCastCooldown(this.player.primary.cooldownFraction(this.currentPlan.cooldown));
 
     // Debug FX keys retained (handy for testing without combat)
     if (Input.wasPressed('KeyJ')) this.shake.pulse(20);

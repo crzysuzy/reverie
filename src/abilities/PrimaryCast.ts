@@ -1,43 +1,48 @@
 import { Vec2 } from '../util/Vec2';
+import { ShotPlan, baseShotPlan } from './ShotPlan';
 
-const PRIMARY_COOLDOWN = 0.25; // seconds — 4 shots/sec
-const PRIMARY_SPEED = 600;     // px/s
-const PRIMARY_DAMAGE = 10;
-
-export interface ShotData {
+export interface CastResult {
+  /** Where shots originate. */
   from: Vec2;
-  direction: Vec2;
-  speed: number;
-  damage: number;
+  /** Aim direction (normalized). The plan's `count` decides how many to fire. */
+  aim: Vec2;
+  /** The plan to use for this cast (already mutated). */
+  plan: ShotPlan;
 }
 
+/**
+ * Primary cast trigger. Maintains a cooldown that re-evaluates against the
+ * current plan's `cooldown` field (so mutations like Rapid take effect).
+ */
 export class PrimaryCast {
-  private timeSinceLast = PRIMARY_COOLDOWN; // ready at construction
+  private timeSinceLast = Number.POSITIVE_INFINITY; // ready at construction
 
-  canCast(): boolean {
-    return this.timeSinceLast >= PRIMARY_COOLDOWN;
+  canCast(currentCooldown: number): boolean {
+    return this.timeSinceLast >= currentCooldown;
   }
 
   update(dt: number): void {
     this.timeSinceLast += dt;
   }
 
-  /** Returns shot data if ready and direction is valid; null otherwise. */
-  tryCast(from: Vec2, towardTarget: Vec2): ShotData | null {
-    if (!this.canCast()) return null;
+  /**
+   * Try to cast given the current plan. Returns a CastResult if ready and the
+   * aim is valid; null otherwise.
+   */
+  tryCast(from: Vec2, towardTarget: Vec2, plan: ShotPlan): CastResult | null {
+    if (!this.canCast(plan.cooldown)) return null;
     const delta = towardTarget.sub(from);
     if (delta.len() === 0) return null;
     this.timeSinceLast = 0;
     return {
       from,
-      direction: delta.normalize(),
-      speed: PRIMARY_SPEED,
-      damage: PRIMARY_DAMAGE,
+      aim: delta.normalize(),
+      plan,
     };
   }
 
-  /** Returns 0..1 — 1 means fully recovered and ready. Useful for HUD. */
-  cooldownFraction(): number {
-    return Math.min(1, this.timeSinceLast / PRIMARY_COOLDOWN);
+  /** Returns 0..1 for the HUD wedge, based on a reference cooldown. */
+  cooldownFraction(referenceCooldown: number = baseShotPlan().cooldown): number {
+    return Math.min(1, this.timeSinceLast / referenceCooldown);
   }
 }

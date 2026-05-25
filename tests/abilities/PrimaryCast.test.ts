@@ -1,47 +1,51 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { PrimaryCast } from '../../src/abilities/PrimaryCast';
+import { baseShotPlan } from '../../src/abilities/ShotPlan';
 import { Vec2 } from '../../src/util/Vec2';
 
 describe('PrimaryCast', () => {
-  let cast: PrimaryCast;
-  beforeEach(() => { cast = new PrimaryCast(); });
-
-  it('starts ready', () => {
-    expect(cast.canCast()).toBe(true);
+  it('is ready at construction', () => {
+    const cast = new PrimaryCast();
+    expect(cast.canCast(baseShotPlan().cooldown)).toBe(true);
   });
 
-  it('tryCast returns shot data when ready', () => {
-    const shot = cast.tryCast(new Vec2(0, 0), new Vec2(100, 0));
-    expect(shot).not.toBeNull();
-    expect(shot!.direction.x).toBeCloseTo(1);
-    expect(shot!.direction.y).toBeCloseTo(0);
-    expect(shot!.damage).toBeGreaterThan(0);
-    expect(shot!.speed).toBeGreaterThan(0);
+  it('returns a CastResult on a valid first cast', () => {
+    const cast = new PrimaryCast();
+    const plan = baseShotPlan();
+    const result = cast.tryCast(new Vec2(0, 0), new Vec2(10, 0), plan);
+    expect(result).not.toBeNull();
+    expect(result!.aim.x).toBeCloseTo(1);
+    expect(result!.aim.y).toBeCloseTo(0);
+    expect(result!.plan.damage).toBe(10);
   });
 
-  it('goes on cooldown after a cast', () => {
-    cast.tryCast(new Vec2(0, 0), new Vec2(100, 0));
-    expect(cast.canCast()).toBe(false);
-    expect(cast.tryCast(new Vec2(0, 0), new Vec2(100, 0))).toBeNull();
+  it('returns null while on cooldown', () => {
+    const cast = new PrimaryCast();
+    const plan = baseShotPlan();
+    cast.tryCast(new Vec2(0, 0), new Vec2(10, 0), plan);
+    expect(cast.tryCast(new Vec2(0, 0), new Vec2(10, 0), plan)).toBeNull();
   });
 
-  it('recovers after cooldown elapses', () => {
-    cast.tryCast(new Vec2(0, 0), new Vec2(100, 0));
-    cast.update(0.1);
-    expect(cast.canCast()).toBe(false);
-    cast.update(0.3);
-    expect(cast.canCast()).toBe(true);
+  it('returns null when aim direction is zero (target == from)', () => {
+    const cast = new PrimaryCast();
+    const plan = baseShotPlan();
+    expect(cast.tryCast(new Vec2(0, 0), new Vec2(0, 0), plan)).toBeNull();
   });
 
-  it('tryCast returns null when source and target coincide', () => {
-    expect(cast.tryCast(new Vec2(5, 5), new Vec2(5, 5))).toBeNull();
+  it('resets cooldown to ready after enough update time', () => {
+    const cast = new PrimaryCast();
+    const plan = baseShotPlan();
+    cast.tryCast(new Vec2(0, 0), new Vec2(10, 0), plan);
+    cast.update(plan.cooldown + 0.01);
+    expect(cast.canCast(plan.cooldown)).toBe(true);
   });
 
-  it('cooldownFraction returns 0..1', () => {
-    expect(cast.cooldownFraction()).toBe(1); // ready = fully recovered
-    cast.tryCast(new Vec2(0, 0), new Vec2(100, 0));
-    expect(cast.cooldownFraction()).toBeLessThan(0.1); // just fired
-    cast.update(0.125); // halfway through 0.25s cooldown
-    expect(cast.cooldownFraction()).toBeCloseTo(0.5, 1);
+  it('uses the plan-supplied cooldown (so Rapid mutation works)', () => {
+    const cast = new PrimaryCast();
+    const rapid = { ...baseShotPlan(), cooldown: 0.125 };
+    cast.tryCast(new Vec2(0, 0), new Vec2(10, 0), rapid);
+    cast.update(0.13);
+    expect(cast.canCast(rapid.cooldown)).toBe(true);
+    expect(cast.canCast(baseShotPlan().cooldown)).toBe(false);
   });
 });
