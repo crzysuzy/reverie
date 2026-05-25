@@ -12,9 +12,13 @@ import { Vec2 } from '../util/Vec2';
 import { Pool } from '../util/Pool';
 import { CollisionSystem } from '../systems/CollisionSystem';
 import { CombatSystem } from '../systems/CombatSystem';
+import { HUD } from '../ui/HUD';
 
 export class GameScene implements Scene {
   readonly root = new Container();
+  private world = new Container();  // shakes
+  private ui = new Container();     // does not shake
+
   private player = new Player();
   private shake = new ScreenShake();
   private particles = new ParticleSystem(300);
@@ -26,8 +30,10 @@ export class GameScene implements Scene {
   private enemyLayer = new Container();
   private collisions = new CollisionSystem();
   private combat = new CombatSystem();
+  private hud = new HUD();
   private baseX = 0;
   private baseY = 0;
+  private runTime = 0;
 
   constructor() {
     this.crosshair = new Graphics()
@@ -37,12 +43,17 @@ export class GameScene implements Scene {
   }
 
   enter(): void {
-    this.root.addChild(this.enemyLayer);
-    this.root.addChild(this.player.view);
-    this.root.addChild(this.projectileLayer);
-    this.root.addChild(this.particles.container);
-    this.root.addChild(this.damageNumbers.container);
-    this.root.addChild(this.crosshair);
+    this.root.addChild(this.world);
+    this.root.addChild(this.ui);
+
+    this.world.addChild(this.enemyLayer);
+    this.world.addChild(this.player.view);
+    this.world.addChild(this.projectileLayer);
+    this.world.addChild(this.particles.container);
+    this.world.addChild(this.damageNumbers.container);
+    this.world.addChild(this.crosshair);
+
+    this.ui.addChild(this.hud.container);
 
     this.recenter();
     window.addEventListener('resize', () => this.recenter());
@@ -51,6 +62,7 @@ export class GameScene implements Scene {
   private recenter(): void {
     this.baseX = window.innerWidth / 2;
     this.baseY = window.innerHeight / 2;
+    this.hud.resize(window.innerWidth, window.innerHeight);
   }
 
   exit(): void {
@@ -84,6 +96,8 @@ export class GameScene implements Scene {
   }
 
   update(dt: number): void {
+    this.runTime += dt;
+
     this.player.update(dt);
     this.shake.update(dt);
     this.particles.update(dt);
@@ -93,23 +107,19 @@ export class GameScene implements Scene {
     if (Input.isDown('Mouse0')) this.fireProjectile();
     if (Input.wasPressed('KeyG')) this.spawnHusk();
 
-    // Update projectiles
     this.projectiles.forEachActive((p) => {
       if (!p.update(dt)) this.projectiles.release(p);
     });
 
-    // Update Husks
     this.husks.forEachActive((h) => {
       h.update(dt, this.player.pos);
     });
 
-    // Collision: projectiles vs husks. Build active lists.
     const activeProjectiles: Projectile[] = [];
     this.projectiles.forEachActive((p) => activeProjectiles.push(p));
     const activeHusks: Husk[] = [];
     this.husks.forEachActive((h) => activeHusks.push(h));
 
-    // Projectile vs Husk: damage husk, expire projectile.
     const projVsHusk = this.collisions.pairs(activeProjectiles, activeHusks);
     for (const [proj, husk] of projVsHusk) {
       if (!proj.active || husk.health.isDead()) continue;
@@ -118,7 +128,6 @@ export class GameScene implements Scene {
       this.projectiles.release(proj);
     }
 
-    // Husk vs Player (single entity)
     const huskVsPlayer = this.collisions.pairs(activeHusks, [this.player]);
     for (const [husk, player] of huskVsPlayer) {
       if (husk.health.isDead()) continue;
@@ -128,9 +137,8 @@ export class GameScene implements Scene {
       }
     }
 
-    // Drain combat events → trigger FX (hit-flash, kill cleanup)
     for (const ev of this.combat.drain()) {
-      const target = ev.target as Husk; // M2: only husks reach this path
+      const target = ev.target as Husk;
       HitFlash.flash(target.view);
       this.damageNumbers.spawn(target.pos, ev.damage, 0xffe066);
       if (ev.killed) {
@@ -141,7 +149,11 @@ export class GameScene implements Scene {
       }
     }
 
-    // Debug
+    // HUD updates
+    this.hud.setHpFraction(this.player.health.fraction());
+    this.hud.setRunTime(this.runTime);
+    this.hud.setCastCooldown(this.player.primary.cooldownFraction());
+
     if (Input.wasPressed('KeyJ')) this.shake.pulse(20);
     if (Input.wasPressed('KeyK')) this.particles.burst(new Vec2(0, 0), 25);
   }
@@ -151,9 +163,11 @@ export class GameScene implements Scene {
     this.projectiles.forEachActive((p) => p.render(alpha));
     this.husks.forEachActive((h) => h.render(alpha));
 
+    // Shake only the world layer
     const o = this.shake.currentOffset();
-    this.root.position.set(this.baseX + o.x, this.baseY + o.y);
+    this.world.position.set(this.baseX + o.x, this.baseY + o.y);
 
+    // Crosshair lives in world coords (sibling of player), uses unshaken base
     const m = Input.mousePos();
     this.crosshair.position.set(m.x - this.baseX, m.y - this.baseY);
   }
