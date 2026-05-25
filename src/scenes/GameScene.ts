@@ -20,6 +20,7 @@ import { Pool } from '../util/Pool';
 import { CollisionSystem } from '../systems/CollisionSystem';
 import { CombatSystem } from '../systems/CombatSystem';
 import { SpawnSystem } from '../systems/SpawnSystem';
+import { EssenceTracker } from '../systems/EssenceTracker';
 import { EnemyType } from '../content/waveSchedule';
 import { HUD } from '../ui/HUD';
 
@@ -37,6 +38,7 @@ export class GameScene implements Scene {
   private projectiles = new Pool<Projectile>(80, () => new Projectile());
   private enemyProjectiles = new Pool<EnemyProjectile>(40, () => new EnemyProjectile());
   private essences = new Pool<Essence>(300, () => new Essence());
+  private essenceTracker = new EssenceTracker();
   private husks = new Pool<Husk>(40, () => new Husk());
   private motes = new Pool<Mote>(80, () => new Mote());
   private splinters = new Pool<Splinter>(20, () => new Splinter());
@@ -246,6 +248,26 @@ export class GameScene implements Scene {
     }
   }
 
+  /** For each essence overlapping the player: absorb it. */
+  private handleEssenceAbsorption(): void {
+    const active: Essence[] = [];
+    this.essences.forEachActive((e) => active.push(e));
+    if (active.length === 0) return;
+    const pairs = this.collisions.pairs(active, [this.player]);
+    for (const [essence] of pairs) {
+      if (!essence.active) continue;
+      const triggered = this.essenceTracker.absorb();
+      this.particles.burst(essence.pos, 4, 0xc0a0ff);
+      essence.despawn();
+      this.essences.release(essence);
+      if (triggered) {
+        // M4.7 will open the picker here.
+        // For M4.2, just log so the playtest shows it's working.
+        console.log('[M4.2] threshold hit — picker pending in M4.7');
+      }
+    }
+  }
+
   private showDimOverlay(): void {
     if (!this.dimOverlay) return;
     this.dimOverlay.clear();
@@ -331,6 +353,7 @@ export class GameScene implements Scene {
 
     // Enemy projectiles vs player
     this.handleEnemyProjectileHitsOnPlayer();
+    this.handleEssenceAbsorption();
 
     // HUD
     this.hud.setHpFraction(this.player.health.fraction());
