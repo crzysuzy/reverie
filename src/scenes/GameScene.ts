@@ -581,6 +581,15 @@ export class GameScene implements Scene {
 
     if (this.boss && this.boss.active) {
       this.boss.update(dt, this.player.pos);
+      // Dispatch boss fire requests as EnemyProjectiles.
+      for (const req of this.boss.fireRequests) {
+        const p = this.enemyProjectiles.acquire();
+        if (!p) break;
+        p.fire(req.from, req.direction, req.speed, req.damage);
+        if (!this.enemyProjectileLayer.children.includes(p.view)) {
+          this.enemyProjectileLayer.addChild(p.view);
+        }
+      }
     }
 
     // Build active projectile list once per frame.
