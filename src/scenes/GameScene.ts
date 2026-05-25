@@ -18,6 +18,8 @@ import { Vec2 } from '../util/Vec2';
 import { Pool } from '../util/Pool';
 import { CollisionSystem } from '../systems/CollisionSystem';
 import { CombatSystem } from '../systems/CombatSystem';
+import { SpawnSystem } from '../systems/SpawnSystem';
+import { EnemyType } from '../content/waveSchedule';
 import { HUD } from '../ui/HUD';
 
 export class GameScene implements Scene {
@@ -30,6 +32,7 @@ export class GameScene implements Scene {
   private particles = new ParticleSystem(300);
   private damageNumbers = new DamageNumberSystem(40);
   private crosshair: Graphics;
+
   private projectiles = new Pool<Projectile>(80, () => new Projectile());
   private enemyProjectiles = new Pool<EnemyProjectile>(40, () => new EnemyProjectile());
   private husks = new Pool<Husk>(40, () => new Husk());
@@ -37,11 +40,13 @@ export class GameScene implements Scene {
   private splinters = new Pool<Splinter>(20, () => new Splinter());
   private effigies = new Pool<Effigy>(10, () => new Effigy());
   private echoes = new Pool<Echo>(8, () => new Echo());
+
   private projectileLayer = new Container();
-  private enemyLayer = new Container();
   private enemyProjectileLayer = new Container();
+  private enemyLayer = new Container();
   private collisions = new CollisionSystem();
   private combat = new CombatSystem();
+  private spawner = new SpawnSystem();
   private hud = new HUD();
   private baseX = 0;
   private baseY = 0;
@@ -104,62 +109,54 @@ export class GameScene implements Scene {
     }
   }
 
-  private spawnHusk(): void {
-    const at = this.screenToWorld(Input.mousePos().x, Input.mousePos().y);
-    const h = this.husks.acquire();
-    if (!h) return;
-    h.spawn(at);
-    if (!this.enemyLayer.children.includes(h.view)) {
-      this.enemyLayer.addChild(h.view);
-    }
-  }
-
-  private spawnMoteClump(): void {
-    const center = this.screenToWorld(Input.mousePos().x, Input.mousePos().y);
-    for (let i = 0; i < 5; i++) {
-      const m = this.motes.acquire();
-      if (!m) break;
-      const angle = Math.random() * Math.PI * 2;
-      const dist = 10 + Math.random() * 40;
-      const at = new Vec2(center.x + Math.cos(angle) * dist, center.y + Math.sin(angle) * dist);
-      m.spawn(at);
-      if (!this.enemyLayer.children.includes(m.view)) {
-        this.enemyLayer.addChild(m.view);
+  /** Spawn callback handed to SpawnSystem. */
+  private onSpawn(type: EnemyType, pos: Vec2): void {
+    switch (type) {
+      case 'husk': {
+        const h = this.husks.acquire();
+        if (!h) return;
+        h.spawn(pos);
+        if (!this.enemyLayer.children.includes(h.view)) this.enemyLayer.addChild(h.view);
+        return;
+      }
+      case 'mote': {
+        // Motes spawn in clumps of 5 (swarm behavior is the Mote's identity, not SpawnSystem's).
+        for (let i = 0; i < 5; i++) {
+          const m = this.motes.acquire();
+          if (!m) return;
+          const angle = Math.random() * Math.PI * 2;
+          const dist = 10 + Math.random() * 40;
+          const at = new Vec2(pos.x + Math.cos(angle) * dist, pos.y + Math.sin(angle) * dist);
+          m.spawn(at);
+          if (!this.enemyLayer.children.includes(m.view)) this.enemyLayer.addChild(m.view);
+        }
+        return;
+      }
+      case 'echo': {
+        const e = this.echoes.acquire();
+        if (!e) return;
+        e.spawn(pos);
+        if (!this.enemyLayer.children.includes(e.view)) this.enemyLayer.addChild(e.view);
+        return;
+      }
+      case 'splinter': {
+        const s = this.splinters.acquire();
+        if (!s) return;
+        s.spawn(pos);
+        if (!this.enemyLayer.children.includes(s.view)) this.enemyLayer.addChild(s.view);
+        return;
+      }
+      case 'effigy': {
+        const e = this.effigies.acquire();
+        if (!e) return;
+        e.spawn(pos);
+        if (!this.enemyLayer.children.includes(e.view)) this.enemyLayer.addChild(e.view);
+        return;
       }
     }
   }
 
-  private spawnSplinter(): void {
-    const at = this.screenToWorld(Input.mousePos().x, Input.mousePos().y);
-    const s = this.splinters.acquire();
-    if (!s) return;
-    s.spawn(at);
-    if (!this.enemyLayer.children.includes(s.view)) {
-      this.enemyLayer.addChild(s.view);
-    }
-  }
-
-  private spawnEffigy(): void {
-    const at = this.screenToWorld(Input.mousePos().x, Input.mousePos().y);
-    const e = this.effigies.acquire();
-    if (!e) return;
-    e.spawn(at);
-    if (!this.enemyLayer.children.includes(e.view)) {
-      this.enemyLayer.addChild(e.view);
-    }
-  }
-
-  private spawnEcho(): void {
-    const at = this.screenToWorld(Input.mousePos().x, Input.mousePos().y);
-    const e = this.echoes.acquire();
-    if (!e) return;
-    e.spawn(at);
-    if (!this.enemyLayer.children.includes(e.view)) {
-      this.enemyLayer.addChild(e.view);
-    }
-  }
-
-  /** Spawn 2 Motes at a position with a small jitter. Used by Splinter death. */
+  /** Spawn 2 Motes at a position (Splinter death callback). */
   private spawnMotesAt(pos: Vec2): void {
     for (let i = 0; i < 2; i++) {
       const m = this.motes.acquire();
@@ -167,19 +164,10 @@ export class GameScene implements Scene {
       const angle = Math.random() * Math.PI * 2;
       const dist = 10;
       m.spawn(new Vec2(pos.x + Math.cos(angle) * dist, pos.y + Math.sin(angle) * dist));
-      if (!this.enemyLayer.children.includes(m.view)) {
-        this.enemyLayer.addChild(m.view);
-      }
+      if (!this.enemyLayer.children.includes(m.view)) this.enemyLayer.addChild(m.view);
     }
   }
 
-  /**
-   * For each (projectile, enemy) pair that overlaps: apply damage with FX callbacks,
-   * expire and release the projectile.
-   *
-   * onAfterKill (optional) runs at the killed enemy's position before despawn —
-   * used by Splinter to spawn 2 child Motes (in M3.3).
-   */
   private handleProjectileHits<T extends Enemy>(
     pool: Pool<T>,
     killColor: number,
@@ -212,10 +200,6 @@ export class GameScene implements Scene {
     }
   }
 
-  /**
-   * For each enemy overlapping the player: apply contact damage if the player is
-   * not invulnerable. Light screen-shake on applied hits.
-   */
   private handleEnemyHitsOnPlayer<T extends Enemy & { contactDamage: number }>(
     pool: Pool<T>,
   ): void {
@@ -231,7 +215,6 @@ export class GameScene implements Scene {
     }
   }
 
-  /** For each enemy projectile overlapping the player: apply damage and expire the projectile. */
   private handleEnemyProjectileHitsOnPlayer(): void {
     const active: EnemyProjectile[] = [];
     this.enemyProjectiles.forEachActive((p) => active.push(p));
@@ -276,20 +259,24 @@ export class GameScene implements Scene {
     HitFlash.update(dt);
 
     if (Input.isDown('Mouse0')) this.fireProjectile();
-    if (Input.wasPressed('KeyG')) this.spawnHusk();
-    if (Input.wasPressed('KeyH')) this.spawnMoteClump();
-    if (Input.wasPressed('KeyU')) this.spawnSplinter();
-    if (Input.wasPressed('KeyI')) this.spawnEffigy();
-    if (Input.wasPressed('KeyO')) this.spawnEcho();
 
+    // Spawn director — replaces all debug spawn keys.
+    this.spawner.update(dt, {
+      time: this.runTime,
+      playerPos: this.player.pos,
+      viewportRadius: 0.5 * Math.hypot(window.innerWidth, window.innerHeight),
+      spawn: (type, pos) => this.onSpawn(type, pos),
+    });
+
+    // Update projectiles
     this.projectiles.forEachActive((p) => {
       if (!p.update(dt)) this.projectiles.release(p);
     });
-
     this.enemyProjectiles.forEachActive((p) => {
       if (!p.update(dt)) this.enemyProjectiles.release(p);
     });
 
+    // Update enemies
     this.husks.forEachActive((h) => h.update(dt, this.player.pos));
     this.motes.forEachActive((m) => m.update(dt, this.player.pos));
     this.splinters.forEachActive((s) => s.update(dt, this.player.pos));
@@ -307,29 +294,32 @@ export class GameScene implements Scene {
       }
     });
 
+    // Build active projectile list once per frame.
     const activeProjectiles: Projectile[] = [];
     this.projectiles.forEachActive((p) => activeProjectiles.push(p));
 
+    // Projectile vs enemies
     this.handleProjectileHits(this.husks, 0xc04060, activeProjectiles);
     this.handleProjectileHits(this.motes, 0xff8888, activeProjectiles);
-    this.handleProjectileHits(
-      this.splinters,
-      0xc060c0,
-      activeProjectiles,
-      (pos) => this.spawnMotesAt(pos),
-    );
+    this.handleProjectileHits(this.splinters, 0xc060c0, activeProjectiles, (pos) => this.spawnMotesAt(pos));
     this.handleProjectileHits(this.effigies, 0x804040, activeProjectiles);
     this.handleProjectileHits(this.echoes, 0xff6060, activeProjectiles);
+
+    // Enemy melee vs player
     this.handleEnemyHitsOnPlayer(this.husks);
     this.handleEnemyHitsOnPlayer(this.motes);
     this.handleEnemyHitsOnPlayer(this.splinters);
     this.handleEnemyHitsOnPlayer(this.effigies);
+
+    // Enemy projectiles vs player
     this.handleEnemyProjectileHitsOnPlayer();
 
+    // HUD
     this.hud.setHpFraction(this.player.health.fraction());
     this.hud.setRunTime(this.runTime);
     this.hud.setCastCooldown(this.player.primary.cooldownFraction());
 
+    // Debug FX keys retained (handy for testing without combat)
     if (Input.wasPressed('KeyJ')) this.shake.pulse(20);
     if (Input.wasPressed('KeyK')) this.particles.burst(new Vec2(0, 0), 25);
   }
