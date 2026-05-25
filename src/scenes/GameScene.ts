@@ -590,6 +590,16 @@ export class GameScene implements Scene {
           this.enemyProjectileLayer.addChild(p.view);
         }
       }
+      // Dispatch boss summon requests by spawning Husks at random angles, 800px from player.
+      for (let i = 0; i < this.boss.summonRequests; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 800;
+        const at = new Vec2(
+          this.player.pos.x + Math.cos(angle) * dist,
+          this.player.pos.y + Math.sin(angle) * dist,
+        );
+        this.onSpawn('husk', at);
+      }
     }
 
     // Build active projectile list once per frame.

@@ -59,3 +59,40 @@ describe('Boss state machine', () => {
     expect(boss.phase).toBe('unraveling');
   });
 });
+
+describe('Boss phase 2 — reaching', () => {
+  let boss: Boss;
+  beforeEach(() => {
+    boss = new Boss();
+    boss.spawn(new Vec2(0, 0));
+    // Drop to ~50% HP — middle of phase 2.
+    boss.health.damage(boss.health.max * 0.5);
+    boss.update(0.01, new Vec2(0, 0));
+  });
+
+  it('is in reaching phase', () => {
+    expect(boss.phase).toBe('reaching');
+  });
+
+  it('fires a burst of 12 projectiles every 1.5s', () => {
+    boss.update(1.6, new Vec2(100, 0));
+    expect(boss.fireRequests.length).toBe(12);
+  });
+
+  it('does not fire before the 1.5s interval elapses (phase 2)', () => {
+    boss.update(1.0, new Vec2(100, 0));
+    expect(boss.fireRequests.length).toBe(0);
+  });
+
+  it('requests 2 Husk summons every 4.0s', () => {
+    boss.update(4.1, new Vec2(100, 0));
+    expect(boss.summonRequests).toBe(2);
+  });
+
+  it('summonRequests resets each tick', () => {
+    boss.update(4.1, new Vec2(100, 0));
+    expect(boss.summonRequests).toBe(2);
+    boss.update(0.1, new Vec2(100, 0));
+    expect(boss.summonRequests).toBe(0);
+  });
+});

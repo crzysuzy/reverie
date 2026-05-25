@@ -15,6 +15,12 @@ const BOSS_COLOR = 0x40103f;
 // Phase 1: Awakening — slow radial bursts.
 const PHASE1_BURST_INTERVAL = 2.0;
 const PHASE1_BURST_COUNT = 8;
+// Phase 2: Reaching — faster bursts + summons.
+const PHASE2_BURST_INTERVAL = 1.5;
+const PHASE2_BURST_COUNT = 12;
+const PHASE2_SUMMON_INTERVAL = 4.0;
+const PHASE2_SUMMON_PER_TICK = 2;
+
 const BOSS_PROJECTILE_SPEED = 250;
 const BOSS_PROJECTILE_DAMAGE = 10;
 
@@ -26,10 +32,10 @@ export interface BossFireRequest {
 }
 
 /**
- * Single-instance boss ("The Wound"). Satisfies the Enemy type used by
- * handleProjectileHits — the existing damage path works as-is. The 3-phase
- * state machine + per-phase attack timers live here; GameScene reads
- * `fireRequests` each tick to dispatch enemy projectiles.
+ * Single-instance boss ("The Wound"). Satisfies the Enemy type. The 3-phase
+ * state machine + per-phase attack timers live here; GameScene reads the
+ * tick-local fireRequests + summonRequests to dispatch projectiles and
+ * spawn Husks.
  */
 export class Boss {
   active = false;
@@ -44,9 +50,11 @@ export class Boss {
   phase: BossPhase = 'awakening';
   /** Tick-local list of fire requests. Reset at the start of each update(). */
   fireRequests: BossFireRequest[] = [];
+  /** Number of Husks the boss wants summoned this tick (phase 2 only). */
+  summonRequests = 0;
 
-  private phase1Timer = 0;
-  /** Rotating angle offset for radial bursts so successive bursts feel less static. */
+  private phaseTimer = 0;
+  private summonTimer = 0;
   private burstOffset = 0;
 
   constructor() {
@@ -65,31 +73,51 @@ export class Boss {
     this.view.visible = true;
     this.body.tint = BOSS_COLOR;
     this.phase = 'awakening';
-    this.phase1Timer = 0;
+    this.phaseTimer = 0;
+    this.summonTimer = 0;
     this.burstOffset = 0;
     this.fireRequests = [];
+    this.summonRequests = 0;
   }
 
   update(dt: number, _playerPos: Vec2): void {
     this.prevPos = new Vec2(this.pos.x, this.pos.y);
     this.fireRequests = [];
+    this.summonRequests = 0;
 
-    // Recompute phase from current HP.
+    const prevPhase = this.phase;
     this.phase = phaseForHpFraction(this.health.fraction());
+    // Reset attack timer on phase transition so the new phase doesn't fire
+    // immediately due to leftover timer.
+    if (this.phase !== prevPhase) {
+      this.phaseTimer = 0;
+      this.summonTimer = 0;
+    }
 
     if (this.phase === 'awakening') {
-      this.phase1Timer += dt;
-      if (this.phase1Timer >= PHASE1_BURST_INTERVAL) {
-        this.phase1Timer -= PHASE1_BURST_INTERVAL;
+      this.phaseTimer += dt;
+      if (this.phaseTimer >= PHASE1_BURST_INTERVAL) {
+        this.phaseTimer -= PHASE1_BURST_INTERVAL;
         this.emitRadialBurst(PHASE1_BURST_COUNT);
       }
+    } else if (this.phase === 'reaching') {
+      this.phaseTimer += dt;
+      this.summonTimer += dt;
+      if (this.phaseTimer >= PHASE2_BURST_INTERVAL) {
+        this.phaseTimer -= PHASE2_BURST_INTERVAL;
+        this.emitRadialBurst(PHASE2_BURST_COUNT);
+      }
+      if (this.summonTimer >= PHASE2_SUMMON_INTERVAL) {
+        this.summonTimer -= PHASE2_SUMMON_INTERVAL;
+        this.summonRequests = PHASE2_SUMMON_PER_TICK;
+      }
     }
-    // Phase 2 + 3 wired in M5.3 / M5.4.
+    // Phase 3 (unraveling) wired in M5.4.
   }
 
   private emitRadialBurst(count: number): void {
     const angles = radialBurstAngles(count, this.burstOffset);
-    this.burstOffset += Math.PI / count; // rotate by half a step for next burst
+    this.burstOffset += Math.PI / count;
     for (const a of angles) {
       this.fireRequests.push({
         from: new Vec2(this.pos.x, this.pos.y),
