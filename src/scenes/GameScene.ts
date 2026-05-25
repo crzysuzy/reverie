@@ -25,6 +25,9 @@ import { EnemyType } from '../content/waveSchedule';
 import { HUD } from '../ui/HUD';
 import { ShotPlan, baseShotPlan } from '../abilities/ShotPlan';
 import { ProjectileConfig } from '../entities/Projectile';
+import { Mutation, composePlan, HitContext, KillContext } from '../abilities/Mutation';
+import { ALL_MUTATIONS } from '../content/mutations';
+import { MutationDeck } from '../abilities/MutationDeck';
 
 export class GameScene implements Scene {
   readonly root = new Container();
@@ -56,6 +59,10 @@ export class GameScene implements Scene {
   private spawner = new SpawnSystem();
   /** Current ShotPlan — base for now; mutations transform this in M4.4+. */
   private currentPlan: ShotPlan = baseShotPlan();
+  /** Mutations the player has picked up this run, in pick order. */
+  private activeMutations: Mutation[] = [];
+  /** Pool of mutations still available to offer. */
+  private mutationDeck = new MutationDeck(ALL_MUTATIONS.map((m) => m.id));
   private hud = new HUD();
   private baseX = 0;
   private baseY = 0;
@@ -203,6 +210,59 @@ export class GameScene implements Scene {
     }
   }
 
+  /** Recompute currentPlan from the active mutation stack. Call after pick. */
+  private recomposePlan(): void {
+    this.currentPlan = composePlan(baseShotPlan(), this.activeMutations);
+  }
+
+  /** Apply a newly-picked mutation: store it, recompose the plan, remove from deck. */
+  private applyMutation(m: Mutation): void {
+    this.activeMutations.push(m);
+    this.mutationDeck.take(m.id);
+    this.recomposePlan();
+  }
+
+  /** Collect every active enemy across all pools — needed for the detonate hook. */
+  private collectAllEnemies(): Enemy[] {
+    const out: Enemy[] = [];
+    this.husks.forEachActive((h) => out.push(h));
+    this.motes.forEachActive((m) => out.push(m));
+    this.splinters.forEachActive((s) => out.push(s));
+    this.effigies.forEachActive((e) => out.push(e));
+    this.echoes.forEachActive((e) => out.push(e));
+    return out;
+  }
+
+  /** Spawn 3 mini-projectiles fanning outward from impact point at 40% damage. */
+  private spawnSplitShards(at: Vec2, parentVelocity: Vec2, parentDamage: number, parentColor: number): void {
+    const SHARD_COUNT = 3;
+    const SHARD_SPREAD = 1.2; // radians total
+    const SHARD_SPEED = 400;
+    const SHARD_DAMAGE_FRACTION = 0.4;
+    const SHARD_RADIUS = 4;
+    const baseAngle = parentVelocity.len() === 0
+      ? 0
+      : Math.atan2(parentVelocity.y, parentVelocity.x);
+    const cfg: ProjectileConfig = {
+      radius: SHARD_RADIUS,
+      color: parentColor,
+      pierce: false,
+      homing: false,
+      splitOnHit: false, // shards don't recursively split
+    };
+    for (let i = 0; i < SHARD_COUNT; i++) {
+      const t = i / (SHARD_COUNT - 1) - 0.5; // -0.5..+0.5
+      const angle = baseAngle + t * SHARD_SPREAD;
+      const dir = new Vec2(Math.cos(angle), Math.sin(angle));
+      const p = this.projectiles.acquire();
+      if (!p) return;
+      p.fire(new Vec2(at.x, at.y), dir, SHARD_SPEED, parentDamage * SHARD_DAMAGE_FRACTION, cfg);
+      if (!this.projectileLayer.children.includes(p.view)) {
+        this.projectileLayer.addChild(p.view);
+      }
+    }
+  }
+
   private handleProjectileHits<T extends Enemy>(
     pool: Pool<T>,
     killColor: number,
@@ -213,26 +273,70 @@ export class GameScene implements Scene {
     pool.forEachActive((e) => active.push(e));
     if (active.length === 0) return;
     const pairs = this.collisions.pairs(projectiles, active);
+    // For pierce tracking, we need stable enemy ids. Use a Map enemy → id.
+    const enemyIds = new Map<T, number>();
+    let nextId = 0;
+    for (const e of active) enemyIds.set(e, nextId++);
+
     for (const [proj, enemy] of pairs) {
       if (!proj.active || enemy.health.isDead()) continue;
       const enemyRef = enemy;
       const damage = proj.damage;
+      const projColor = proj.view.tint as number;
+      const projVel = new Vec2(proj.velocity.x, proj.velocity.y);
+      const projPos = new Vec2(proj.pos.x, proj.pos.y);
+
+      if (proj.pierce) {
+        const id = enemyIds.get(enemy)!;
+        if (proj.piercedIds.has(id)) continue;
+        proj.piercedIds.add(id);
+      }
+
       this.combat.hit(enemy, damage, {
         onHit: () => {
           HitFlash.flash(enemyRef.view);
           this.damageNumbers.spawn(enemyRef.pos, damage, 0xffe066);
+          // Fire on-hit hooks (lifesteal, etc.)
+          const hitCtx: HitContext = {
+            enemyPos: new Vec2(enemyRef.pos.x, enemyRef.pos.y),
+            damage,
+            player: this.player,
+          };
+          for (const m of this.activeMutations) {
+            m.onProjectileHit?.(hitCtx);
+          }
         },
         onKill: () => {
           this.particles.burst(enemyRef.pos, 18, killColor);
           this.shake.pulse(12);
           this.dropEssence(new Vec2(enemyRef.pos.x, enemyRef.pos.y));
           if (onAfterKill) onAfterKill(new Vec2(enemyRef.pos.x, enemyRef.pos.y));
+          // Fire on-kill hooks (detonate, etc.). Capture enemies BEFORE despawn
+          // so detonate sees the still-active world snapshot.
+          const killCtx: KillContext = {
+            enemyPos: new Vec2(enemyRef.pos.x, enemyRef.pos.y),
+            damage,
+            combat: this.combat,
+            enemies: this.collectAllEnemies(),
+          };
           enemyRef.despawn();
           pool.release(enemyRef);
+          for (const m of this.activeMutations) {
+            m.onProjectileKill?.(killCtx);
+          }
         },
       });
-      proj.expire();
-      this.projectiles.release(proj);
+
+      // Split: spawn shards at hit position regardless of pierce or kill state.
+      if (proj.splitOnHit) {
+        this.spawnSplitShards(projPos, projVel, damage, projColor);
+      }
+
+      // Pierce: keep flying. Otherwise expire on first hit.
+      if (!proj.pierce) {
+        proj.expire();
+        this.projectiles.release(proj);
+      }
     }
   }
 
@@ -326,6 +430,21 @@ export class GameScene implements Scene {
 
     // Update projectiles
     this.projectiles.forEachActive((p) => {
+      if (p.homing) {
+        // Find nearest enemy across all pools.
+        let nearestPos: Vec2 | null = null;
+        let nearestDist2 = Infinity;
+        for (const e of this.collectAllEnemies()) {
+          const dx = e.pos.x - p.pos.x;
+          const dy = e.pos.y - p.pos.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < nearestDist2) {
+            nearestDist2 = d2;
+            nearestPos = e.pos;
+          }
+        }
+        p.applyHoming(dt, nearestPos);
+      }
       if (!p.update(dt)) this.projectiles.release(p);
     });
     this.enemyProjectiles.forEachActive((p) => {
@@ -382,6 +501,15 @@ export class GameScene implements Scene {
     // Debug FX keys retained (handy for testing without combat)
     if (Input.wasPressed('KeyJ')) this.shake.pulse(20);
     if (Input.wasPressed('KeyK')) this.particles.burst(new Vec2(0, 0), 25);
+    if (Input.wasPressed('KeyM')) {
+      const ids = this.mutationDeck.draw(1);
+      if (ids.length > 0) {
+        const m = ALL_MUTATIONS.find((x) => x.id === ids[0])!;
+        this.applyMutation(m);
+        // Log to console so user can see which mutation was granted during playtest.
+        console.log('[M4.6 debug] granted mutation:', m.name);
+      }
+    }
   }
 
   render(alpha: number): void {
