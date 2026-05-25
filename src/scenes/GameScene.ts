@@ -17,7 +17,10 @@ export class GameScene implements Scene {
   private baseY = 0;
 
   constructor() {
-    this.debugEnemy = new Graphics().circle(0, 0, 20).fill(0xc04060);
+    // Paint as white geometry so HitFlash's tint=white actually shows.
+    // Apply the pink "enemy" color via tint so it can be overridden by HitFlash.
+    this.debugEnemy = new Graphics().circle(0, 0, 20).fill(0xffffff);
+    this.debugEnemy.tint = 0xc04060;
     this.debugEnemy.position.set(120, 0);
   }
 
