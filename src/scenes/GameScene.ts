@@ -34,6 +34,7 @@ export class GameScene implements Scene {
   private baseX = 0;
   private baseY = 0;
   private runTime = 0;
+  private dimOverlay: Graphics | null = null;
 
   constructor() {
     this.crosshair = new Graphics()
@@ -55,6 +56,10 @@ export class GameScene implements Scene {
 
     this.ui.addChild(this.hud.container);
 
+    this.dimOverlay = new Graphics();
+    this.ui.addChild(this.dimOverlay);
+    this.dimOverlay.visible = false;
+
     this.recenter();
     window.addEventListener('resize', () => this.recenter());
   }
@@ -63,6 +68,7 @@ export class GameScene implements Scene {
     this.baseX = window.innerWidth / 2;
     this.baseY = window.innerHeight / 2;
     this.hud.resize(window.innerWidth, window.innerHeight);
+    if (this.dimOverlay && this.dimOverlay.visible) this.showDimOverlay();
   }
 
   exit(): void {
@@ -96,6 +102,17 @@ export class GameScene implements Scene {
   }
 
   update(dt: number): void {
+    // Player dead → freeze gameplay. FX (shake, particles, damage numbers) still tick
+    // so any in-flight effects finish gracefully.
+    if (this.player.health.isDead()) {
+      this.shake.update(dt);
+      this.particles.update(dt);
+      this.damageNumbers.update(dt);
+      HitFlash.update(dt);
+      this.showDimOverlay();
+      return;
+    }
+
     this.runTime += dt;
 
     this.player.update(dt);
@@ -156,6 +173,15 @@ export class GameScene implements Scene {
 
     if (Input.wasPressed('KeyJ')) this.shake.pulse(20);
     if (Input.wasPressed('KeyK')) this.particles.burst(new Vec2(0, 0), 25);
+  }
+
+  private showDimOverlay(): void {
+    if (!this.dimOverlay) return;
+    this.dimOverlay.clear();
+    this.dimOverlay
+      .rect(0, 0, window.innerWidth, window.innerHeight)
+      .fill({ color: 0x000000, alpha: 0.5 });
+    this.dimOverlay.visible = true;
   }
 
   render(alpha: number): void {
