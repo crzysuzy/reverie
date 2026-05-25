@@ -10,6 +10,7 @@ import { Splinter } from '../entities/enemies/Splinter';
 import { Effigy } from '../entities/enemies/Effigy';
 import { Echo } from '../entities/enemies/Echo';
 import { Enemy } from '../entities/enemies/Enemy';
+import { Boss } from '../entities/Boss';
 import { ScreenShake } from '../fx/ScreenShake';
 import { ParticleSystem } from '../fx/Particles';
 import { HitFlash } from '../fx/HitFlash';
@@ -51,11 +52,14 @@ export class GameScene implements Scene {
   private splinters = new Pool<Splinter>(20, () => new Splinter());
   private effigies = new Pool<Effigy>(10, () => new Effigy());
   private echoes = new Pool<Echo>(8, () => new Echo());
+  /** Single-instance boss. Null until 6:30 spawn trigger fires. */
+  private boss: Boss | null = null;
 
   private projectileLayer = new Container();
   private enemyProjectileLayer = new Container();
   private essenceLayer = new Container();
   private enemyLayer = new Container();
+  private bossLayer = new Container();
   private collisions = new CollisionSystem();
   private combat = new CombatSystem();
   private spawner = new SpawnSystem();
@@ -84,6 +88,7 @@ export class GameScene implements Scene {
     this.root.addChild(this.world);
     this.root.addChild(this.ui);
 
+    this.world.addChild(this.bossLayer);
     this.world.addChild(this.enemyLayer);
     this.world.addChild(this.player.view);
     this.world.addChild(this.projectileLayer);
@@ -204,6 +209,15 @@ export class GameScene implements Scene {
       m.spawn(new Vec2(pos.x + Math.cos(angle) * dist, pos.y + Math.sin(angle) * dist));
       if (!this.enemyLayer.children.includes(m.view)) this.enemyLayer.addChild(m.view);
     }
+  }
+
+  /** Spawn the boss at world origin. Called once when runTime crosses 6:30. */
+  private spawnBoss(): void {
+    if (this.boss !== null) return;
+    const b = new Boss();
+    b.spawn(new Vec2(0, 0));
+    this.bossLayer.addChild(b.view);
+    this.boss = b;
   }
 
   /** Drop an essence at a position. Called from every enemy's onKill callback. */
@@ -383,6 +397,67 @@ export class GameScene implements Scene {
     }
   }
 
+  /** Player projectiles vs. the boss. Single-target version of handleProjectileHits. */
+  private handleProjectileHitsOnBoss(projectiles: Projectile[]): void {
+    if (!this.boss || !this.boss.active || this.boss.health.isDead()) return;
+    const boss = this.boss;
+    const pairs = this.collisions.pairs(projectiles, [boss]);
+    for (const [proj] of pairs) {
+      if (!proj.active) continue;
+      const damage = proj.damage;
+      const projColor = proj.view.tint as number;
+      const projVel = new Vec2(proj.velocity.x, proj.velocity.y);
+      const projPos = new Vec2(proj.pos.x, proj.pos.y);
+
+      if (proj.pierce) {
+        // Boss has a fixed id (0); reuse piercedIds to prevent double-hit per shot.
+        if (proj.piercedIds.has(0)) continue;
+        proj.piercedIds.add(0);
+      }
+
+      this.combat.hit(boss, damage, {
+        onHit: () => {
+          HitFlash.flash(boss.view);
+          this.damageNumbers.spawn(boss.pos, damage, 0xffe066);
+          const hitCtx: HitContext = {
+            enemyPos: new Vec2(boss.pos.x, boss.pos.y),
+            damage,
+            player: this.player,
+          };
+          for (const m of this.activeMutations) {
+            m.onProjectileHit?.(hitCtx);
+          }
+        },
+        onKill: () => {
+          this.particles.burst(boss.pos, 40, 0x40103f);
+          this.shake.pulse(30);
+          // Win-state transition lands in M5.6 — for M5.1 just despawn the view.
+          boss.despawn();
+        },
+      });
+
+      if (proj.splitOnHit) {
+        this.spawnSplitShards(projPos, projVel, damage, projColor);
+      }
+
+      if (!proj.pierce) {
+        proj.expire();
+        this.projectiles.release(proj);
+      }
+    }
+  }
+
+  /** Boss melee — treat overlap as contact damage like other Enemy types. */
+  private handleBossHitsOnPlayer(): void {
+    if (!this.boss || !this.boss.active || this.boss.health.isDead()) return;
+    const pairs = this.collisions.pairs([this.boss], [this.player]);
+    for (const [boss, player] of pairs) {
+      if (player.damage(boss.contactDamage)) {
+        this.shake.pulse(8);
+      }
+    }
+  }
+
   /** For each essence overlapping the player: absorb it. */
   private handleEssenceAbsorption(): void {
     const active: Essence[] = [];
@@ -439,6 +514,10 @@ export class GameScene implements Scene {
     }
 
     this.runTime += dt;
+
+    if (this.runTime >= 5 && this.boss === null) {
+      this.spawnBoss();
+    }
 
     this.player.update(dt);
     this.shake.update(dt);
@@ -500,6 +579,10 @@ export class GameScene implements Scene {
       }
     });
 
+    if (this.boss && this.boss.active) {
+      this.boss.update(dt, this.player.pos);
+    }
+
     // Build active projectile list once per frame.
     const activeProjectiles: Projectile[] = [];
     this.projectiles.forEachActive((p) => activeProjectiles.push(p));
@@ -519,6 +602,8 @@ export class GameScene implements Scene {
 
     // Enemy projectiles vs player
     this.handleEnemyProjectileHitsOnPlayer();
+    this.handleProjectileHitsOnBoss(activeProjectiles);
+    this.handleBossHitsOnPlayer();
     this.handleEssenceAbsorption();
 
     // HUD
@@ -543,6 +628,7 @@ export class GameScene implements Scene {
     this.splinters.forEachActive((s) => s.render(alpha));
     this.effigies.forEachActive((e) => e.render(alpha));
     this.echoes.forEachActive((e) => e.render(alpha));
+    if (this.boss) this.boss.render(alpha);
 
     const o = this.shake.currentOffset();
     this.world.position.set(this.baseX + o.x, this.baseY + o.y);
