@@ -20,6 +20,7 @@ async function start() {
 
   Input.attach();
 
+  // sceneRoot is the stable parent for the future scene manager (M8).
   const sceneRoot = new Container();
   app.stage.addChild(sceneRoot);
 
