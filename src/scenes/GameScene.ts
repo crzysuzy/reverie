@@ -518,6 +518,8 @@ export class GameScene implements Scene {
     this.hud.setHpFraction(this.player.health.fraction());
     this.hud.setRunTime(this.runTime);
     this.hud.setCastCooldown(this.player.primary.cooldownFraction(this.currentPlan.cooldown));
+    this.hud.setEssenceProgress(this.essenceTracker.getCount(), this.essenceTracker.threshold);
+    this.hud.setActiveMutations(this.activeMutations.map((m) => m.color));
 
     // Debug FX keys retained (handy for testing without combat)
     if (Input.wasPressed('KeyJ')) this.shake.pulse(20);
