@@ -6,6 +6,7 @@ import { Husk } from '../entities/enemies/Husk';
 import { ScreenShake } from '../fx/ScreenShake';
 import { ParticleSystem } from '../fx/Particles';
 import { HitFlash } from '../fx/HitFlash';
+import { DamageNumberSystem } from '../fx/DamageNumber';
 import { Input } from '../input/Input';
 import { Vec2 } from '../util/Vec2';
 import { Pool } from '../util/Pool';
@@ -17,6 +18,7 @@ export class GameScene implements Scene {
   private player = new Player();
   private shake = new ScreenShake();
   private particles = new ParticleSystem(300);
+  private damageNumbers = new DamageNumberSystem(40);
   private crosshair: Graphics;
   private projectiles = new Pool<Projectile>(80, () => new Projectile());
   private husks = new Pool<Husk>(40, () => new Husk());
@@ -39,6 +41,7 @@ export class GameScene implements Scene {
     this.root.addChild(this.player.view);
     this.root.addChild(this.projectileLayer);
     this.root.addChild(this.particles.container);
+    this.root.addChild(this.damageNumbers.container);
     this.root.addChild(this.crosshair);
 
     this.recenter();
@@ -84,6 +87,7 @@ export class GameScene implements Scene {
     this.player.update(dt);
     this.shake.update(dt);
     this.particles.update(dt);
+    this.damageNumbers.update(dt);
     HitFlash.update(dt);
 
     if (Input.isDown('Mouse0')) this.fireProjectile();
@@ -128,6 +132,7 @@ export class GameScene implements Scene {
     for (const ev of this.combat.drain()) {
       const target = ev.target as Husk; // M2: only husks reach this path
       HitFlash.flash(target.view);
+      this.damageNumbers.spawn(target.pos, ev.damage, 0xffe066);
       if (ev.killed) {
         this.particles.burst(target.pos, 18, 0xc04060);
         this.shake.pulse(12);
