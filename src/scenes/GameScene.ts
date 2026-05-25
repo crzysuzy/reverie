@@ -28,6 +28,7 @@ import { ProjectileConfig } from '../entities/Projectile';
 import { Mutation, composePlan, HitContext, KillContext } from '../abilities/Mutation';
 import { ALL_MUTATIONS } from '../content/mutations';
 import { MutationDeck } from '../abilities/MutationDeck';
+import { MutationPicker } from '../ui/MutationPicker';
 
 export class GameScene implements Scene {
   readonly root = new Container();
@@ -63,6 +64,8 @@ export class GameScene implements Scene {
   private activeMutations: Mutation[] = [];
   /** Pool of mutations still available to offer. */
   private mutationDeck = new MutationDeck(ALL_MUTATIONS.map((m) => m.id));
+  private sceneState: 'playing' | 'picking' = 'playing';
+  private picker = new MutationPicker();
   private hud = new HUD();
   private baseX = 0;
   private baseY = 0;
@@ -90,6 +93,7 @@ export class GameScene implements Scene {
     this.world.addChild(this.crosshair);
 
     this.ui.addChild(this.hud.container);
+    this.ui.addChild(this.picker.container);
 
     this.dimOverlay = new Graphics();
     this.ui.addChild(this.dimOverlay);
@@ -104,6 +108,7 @@ export class GameScene implements Scene {
     this.baseY = window.innerHeight / 2;
     this.hud.resize(window.innerWidth, window.innerHeight);
     if (this.dimOverlay && this.dimOverlay.visible) this.showDimOverlay();
+    this.picker.resize(window.innerWidth, window.innerHeight);
   }
 
   exit(): void {
@@ -383,12 +388,17 @@ export class GameScene implements Scene {
       this.particles.burst(essence.pos, 4, 0xc0a0ff);
       essence.despawn();
       this.essences.release(essence);
-      if (triggered) {
-        // M4.7 will open the picker here.
-        // For M4.2, just log so the playtest shows it's working.
-        console.log('[M4.2] threshold hit — picker pending in M4.7');
+      if (triggered && !this.mutationDeck.isEmpty()) {
+        this.openPicker();
       }
     }
+  }
+
+  private openPicker(): void {
+    const ids = this.mutationDeck.draw(3);
+    if (ids.length === 0) return;
+    this.picker.open(ids, window.innerWidth, window.innerHeight);
+    this.sceneState = 'picking';
   }
 
   private showDimOverlay(): void {
@@ -408,6 +418,17 @@ export class GameScene implements Scene {
       HitFlash.update(dt);
       this.showDimOverlay();
       return;
+    }
+
+    if (this.sceneState === 'picking') {
+      const pickedId = this.picker.update();
+      if (pickedId) {
+        const m = ALL_MUTATIONS.find((x) => x.id === pickedId)!;
+        this.applyMutation(m);
+        this.picker.close();
+        this.sceneState = 'playing';
+      }
+      return; // freeze gameplay while picker is open
     }
 
     this.runTime += dt;
@@ -501,15 +522,6 @@ export class GameScene implements Scene {
     // Debug FX keys retained (handy for testing without combat)
     if (Input.wasPressed('KeyJ')) this.shake.pulse(20);
     if (Input.wasPressed('KeyK')) this.particles.burst(new Vec2(0, 0), 25);
-    if (Input.wasPressed('KeyM')) {
-      const ids = this.mutationDeck.draw(1);
-      if (ids.length > 0) {
-        const m = ALL_MUTATIONS.find((x) => x.id === ids[0])!;
-        this.applyMutation(m);
-        // Log to console so user can see which mutation was granted during playtest.
-        console.log('[M4.6 debug] granted mutation:', m.name);
-      }
-    }
   }
 
   render(alpha: number): void {
