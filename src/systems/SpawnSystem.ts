@@ -16,7 +16,7 @@ export interface SpawnContext {
 }
 
 const SPAWN_DISTANCE_PADDING = 60; // offset beyond viewport radius so spawn is just off-screen
-const INITIAL_SPAWN_DELAY = 1.5;   // matches base interval — first spawn waits this long
+const INITIAL_SPAWN_DELAY = 3.0;   // matches base interval — first spawn waits this long
 
 /**
  * Wave director. Calls `ctx.spawn(type, pos)` at the cadence dictated by the

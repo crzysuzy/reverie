@@ -13,7 +13,7 @@ const SCHEDULE: readonly ScheduleEntry[] = [
   { type: 'effigy',   unlockTime: 330 },  // 5:30
 ];
 
-const SPAWN_INTERVAL_BASE = 1.5;       // seconds between spawns at start
+const SPAWN_INTERVAL_BASE = 3.0;       // seconds between spawns at start
 const RAMP_START_TIME = 330;           // 5:30 — density ramp begins
 const DENSITY_DOUBLE_INTERVAL = 30;    // every 30s past ramp start, density doubles
 const SPAWN_WINDOW_END = 390;          // 6:30 — Stillness begins, no more spawns

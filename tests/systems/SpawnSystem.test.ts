@@ -24,7 +24,7 @@ describe('SpawnSystem', () => {
   });
 
   it('spawns once after the base interval', () => {
-    sys.update(2.0, ctx(2.0));
+    sys.update(3.5, ctx(3.5));
     expect(spawned.length).toBeGreaterThanOrEqual(1);
     expect(spawned[0]?.type).toBe('husk'); // only eligible at t=0
   });
@@ -45,7 +45,7 @@ describe('SpawnSystem', () => {
   });
 
   it('spawn position is at viewport radius distance from player', () => {
-    sys.update(2.0, ctx(2.0));
+    sys.update(3.5, ctx(3.5));
     expect(spawned.length).toBeGreaterThanOrEqual(1);
     const p = spawned[0]!.pos;
     const distFromPlayer = Math.sqrt(p.x * p.x + p.y * p.y);
@@ -55,8 +55,8 @@ describe('SpawnSystem', () => {
   });
 
   it('picks only eligible types for the current time', () => {
-    // At t=2.0, only husk is unlocked
-    sys.update(2.0, ctx(2.0));
+    // At t=3.5, only husk is unlocked
+    sys.update(3.5, ctx(3.5));
     for (const s of spawned) {
       expect(s.type).toBe('husk');
     }

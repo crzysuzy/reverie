@@ -35,16 +35,16 @@ describe('waveSchedule', () => {
 
   describe('currentSpawnInterval', () => {
     it('returns base interval before ramp', () => {
-      expect(currentSpawnInterval(0)).toBeCloseTo(1.5);
-      expect(currentSpawnInterval(329)).toBeCloseTo(1.5);
+      expect(currentSpawnInterval(0)).toBeCloseTo(3.0);
+      expect(currentSpawnInterval(329)).toBeCloseTo(3.0);
     });
 
     it('halves at t=330 (one doubling)', () => {
-      expect(currentSpawnInterval(330)).toBeCloseTo(0.75);
+      expect(currentSpawnInterval(330)).toBeCloseTo(1.5);
     });
 
     it('quarters at t=360 (two doublings)', () => {
-      expect(currentSpawnInterval(360)).toBeCloseTo(0.375);
+      expect(currentSpawnInterval(360)).toBeCloseTo(0.75);
     });
   });
 
