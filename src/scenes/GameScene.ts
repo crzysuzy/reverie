@@ -9,6 +9,8 @@ import { HitFlash } from '../fx/HitFlash';
 import { Input } from '../input/Input';
 import { Vec2 } from '../util/Vec2';
 import { Pool } from '../util/Pool';
+import { CollisionSystem } from '../systems/CollisionSystem';
+import { CombatSystem } from '../systems/CombatSystem';
 
 export class GameScene implements Scene {
   readonly root = new Container();
@@ -20,6 +22,8 @@ export class GameScene implements Scene {
   private husks = new Pool<Husk>(40, () => new Husk());
   private projectileLayer = new Container();
   private enemyLayer = new Container();
+  private collisions = new CollisionSystem();
+  private combat = new CombatSystem();
   private baseX = 0;
   private baseY = 0;
 
@@ -36,7 +40,6 @@ export class GameScene implements Scene {
     this.root.addChild(this.projectileLayer);
     this.root.addChild(this.particles.container);
     this.root.addChild(this.crosshair);
-    // Projectile and Husk views are mounted lazily on first acquire (see update()).
 
     this.recenter();
     window.addEventListener('resize', () => this.recenter());
@@ -55,51 +58,85 @@ export class GameScene implements Scene {
     return new Vec2(sx - this.baseX, sy - this.baseY);
   }
 
+  private fireProjectile(): void {
+    const target = this.screenToWorld(Input.mousePos().x, Input.mousePos().y);
+    const shot = this.player.primary.tryCast(this.player.pos, target);
+    if (!shot) return;
+    const p = this.projectiles.acquire();
+    if (!p) return;
+    p.fire(shot.from, shot.direction, shot.speed, shot.damage);
+    if (!this.projectileLayer.children.includes(p.view)) {
+      this.projectileLayer.addChild(p.view);
+    }
+  }
+
+  private spawnHusk(): void {
+    const at = this.screenToWorld(Input.mousePos().x, Input.mousePos().y);
+    const h = this.husks.acquire();
+    if (!h) return;
+    h.spawn(at);
+    if (!this.enemyLayer.children.includes(h.view)) {
+      this.enemyLayer.addChild(h.view);
+    }
+  }
+
   update(dt: number): void {
     this.player.update(dt);
     this.shake.update(dt);
     this.particles.update(dt);
     HitFlash.update(dt);
 
-    // Hold LMB → fire toward cursor (world coords).
-    if (Input.isDown('Mouse0')) {
-      const target = this.screenToWorld(Input.mousePos().x, Input.mousePos().y);
-      const shot = this.player.primary.tryCast(this.player.pos, target);
-      if (shot) {
-        const p = this.projectiles.acquire();
-        if (p) {
-          p.fire(shot.from, shot.direction, shot.speed, shot.damage);
-          if (!this.projectileLayer.children.includes(p.view)) {
-            this.projectileLayer.addChild(p.view);
-          }
-        }
-      }
-    }
+    if (Input.isDown('Mouse0')) this.fireProjectile();
+    if (Input.wasPressed('KeyG')) this.spawnHusk();
 
-    // Press G → spawn a Husk at cursor.
-    if (Input.wasPressed('KeyG')) {
-      const at = this.screenToWorld(Input.mousePos().x, Input.mousePos().y);
-      const h = this.husks.acquire();
-      if (h) {
-        h.spawn(at);
-        if (!this.enemyLayer.children.includes(h.view)) {
-          this.enemyLayer.addChild(h.view);
-        }
-      }
-    }
-
-    // Update projectiles; release expired
+    // Update projectiles
     this.projectiles.forEachActive((p) => {
-      const alive = p.update(dt);
-      if (!alive) this.projectiles.release(p);
+      if (!p.update(dt)) this.projectiles.release(p);
     });
 
-    // Update Husks; chase the player
+    // Update Husks
     this.husks.forEachActive((h) => {
       h.update(dt, this.player.pos);
     });
 
-    // Debug keys (L removed — no more static debug enemy)
+    // Collision: projectiles vs husks. Build active lists.
+    const activeProjectiles: Projectile[] = [];
+    this.projectiles.forEachActive((p) => activeProjectiles.push(p));
+    const activeHusks: Husk[] = [];
+    this.husks.forEachActive((h) => activeHusks.push(h));
+
+    // Projectile vs Husk: damage husk, expire projectile.
+    const projVsHusk = this.collisions.pairs(activeProjectiles, activeHusks);
+    for (const [proj, husk] of projVsHusk) {
+      if (!proj.active || husk.health.isDead()) continue;
+      this.combat.hit(husk, proj.damage);
+      proj.expire();
+      this.projectiles.release(proj);
+    }
+
+    // Husk vs Player (single entity)
+    const huskVsPlayer = this.collisions.pairs(activeHusks, [this.player]);
+    for (const [husk, player] of huskVsPlayer) {
+      if (husk.health.isDead()) continue;
+      const applied = player.damage(husk.contactDamage);
+      if (applied) {
+        this.shake.pulse(8);
+      }
+    }
+
+    // Drain combat events → trigger FX (hit-flash, kill cleanup)
+    for (const ev of this.combat.drain()) {
+      const target = ev.target as Husk; // M2: only husks reach this path
+      HitFlash.flash(target.view);
+      if (ev.killed) {
+        this.particles.burst(target.pos, 18, 0xc04060);
+        this.shake.pulse(12);
+        target.despawn();
+        this.husks.release(target);
+      }
+    }
+
+    // Debug
     if (Input.wasPressed('KeyJ')) this.shake.pulse(20);
     if (Input.wasPressed('KeyK')) this.particles.burst(new Vec2(0, 0), 25);
   }
