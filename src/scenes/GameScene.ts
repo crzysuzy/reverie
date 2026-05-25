@@ -2,17 +2,21 @@ import { Container } from 'pixi.js';
 import { Scene } from './Scene';
 import { Player } from '../entities/Player';
 import { ScreenShake } from '../fx/ScreenShake';
+import { ParticleSystem } from '../fx/Particles';
 import { Input } from '../input/Input';
+import { Vec2 } from '../util/Vec2';
 
 export class GameScene implements Scene {
   readonly root = new Container();
   private player = new Player();
   private shake = new ScreenShake();
+  private particles = new ParticleSystem(300);
   private baseX = 0;
   private baseY = 0;
 
   enter(): void {
     this.root.addChild(this.player.view);
+    this.root.addChild(this.particles.container);
     this.recenter();
     window.addEventListener('resize', () => this.recenter());
   }
@@ -29,8 +33,11 @@ export class GameScene implements Scene {
   update(dt: number): void {
     this.player.update(dt);
     this.shake.update(dt);
-    // DEBUG: press J to trigger shake
+    this.particles.update(dt);
+
+    // DEBUG keys
     if (Input.wasPressed('KeyJ')) this.shake.pulse(20);
+    if (Input.wasPressed('KeyK')) this.particles.burst(new Vec2(0, 0), 25);
   }
 
   render(alpha: number): void {
