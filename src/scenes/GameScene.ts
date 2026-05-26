@@ -36,6 +36,7 @@ import { Health } from '../components/Health';
 import { blendColors } from '../util/colorBlend';
 import { Audio } from '../audio/AudioManager';
 import { panFromOffset } from '../audio/PositionalSFX';
+import { TimeScale } from '../util/TimeScale';
 
 export class GameScene implements Scene {
   readonly root = new Container();
@@ -74,8 +75,10 @@ export class GameScene implements Scene {
   private activeMutations: Mutation[] = [];
   /** Pool of mutations still available to offer. */
   private mutationDeck = new MutationDeck(ALL_MUTATIONS.map((m) => m.id));
-  private sceneState: 'playing' | 'picking' | 'won' | 'dead' = 'playing';
+  private sceneState: 'playing' | 'picking' | 'won' | 'dying' | 'dead' = 'playing';
   private enemiesKilled = 0;
+  /** Counts down during the 'dying' state — at zero, transition to 'dead' + open overlay. */
+  private dyingTimer = 0;
   private picker = new MutationPicker();
   private runComplete = new RunComplete();
   private deathOverlay = new DeathOverlay();
@@ -592,6 +595,8 @@ export class GameScene implements Scene {
     this.spawner.reset();
     this.runTime = 0;
     this.enemiesKilled = 0;
+    this.dyingTimer = 0;
+    TimeScale.reset();
 
     // Overlays.
     this.picker.close();
@@ -601,12 +606,25 @@ export class GameScene implements Scene {
   }
 
   update(dt: number): void {
-    if (this.player.health.isDead()) {
-      if (this.sceneState !== 'dead') {
+    // Player just died this frame — enter 'dying' (250ms of slow-mo, world keeps
+    // simulating) before opening the death overlay.
+    if (this.player.health.isDead() && this.sceneState !== 'dying' && this.sceneState !== 'dead') {
+      this.sceneState = 'dying';
+      this.dyingTimer = 0.25;
+      TimeScale.pulse(0.3, 0.25);
+    }
+
+    if (this.sceneState === 'dying') {
+      this.dyingTimer -= dt;
+      if (this.dyingTimer <= 0) {
         this.sceneState = 'dead';
         this.deathOverlay.open(window.innerWidth, window.innerHeight);
         Audio.play('lose', { volume: 0.8 });
       }
+      // Fall through — world keeps simulating in slow-mo during the 250ms window.
+    }
+
+    if (this.sceneState === 'dead') {
       this.shake.update(dt);
       this.particles.update(dt);
       this.damageNumbers.update(dt);
@@ -735,6 +753,12 @@ export class GameScene implements Scene {
           this.player.pos.y + Math.sin(angle) * dist,
         );
         this.onSpawn('husk', at);
+      }
+      if (this.boss.phaseChangedThisTick) {
+        TimeScale.pulse(0.3, 0.25);
+        Audio.play('boss-phase-change', { volume: 1.0 });
+        Audio.triggerDuck(0.2, 0.4);
+        this.shake.pulse(15);
       }
     }
 

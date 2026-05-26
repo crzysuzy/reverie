@@ -3,6 +3,7 @@ import { GameLoop } from './core/GameLoop';
 import { Time } from './core/Time';
 import { Input } from './input/Input';
 import { GameScene } from './scenes/GameScene';
+import { TimeScale } from './util/TimeScale';
 
 async function start() {
   const app = new Application();
@@ -38,7 +39,11 @@ async function start() {
     const now = performance.now();
     const realDt = (now - lastT) / 1000;
     lastT = now;
-    const scaledDt = Time.advance(realDt);
+    const timeScaledDt = Time.advance(realDt);
+    // TimeScale.tick uses real dt so the slow-mo window decays in wall time,
+    // not in scaled time — otherwise a 0.3× scale would stretch the window 3.3×.
+    TimeScale.tick(realDt);
+    const scaledDt = timeScaledDt * TimeScale.factor();
     loop.tick(scaledDt);
   });
 }

@@ -56,6 +56,8 @@ export class Boss {
   fireRequests: BossFireRequest[] = [];
   /** Number of Husks the boss wants summoned this tick (phase 2 only). */
   summonRequests = 0;
+  /** True for one tick when the phase changed this update. Cleared every tick. */
+  phaseChangedThisTick = false;
 
   private phaseTimer = 0;
   private summonTimer = 0;
@@ -84,12 +86,14 @@ export class Boss {
     this.spiralAngle = 0;
     this.fireRequests = [];
     this.summonRequests = 0;
+    this.phaseChangedThisTick = false;
   }
 
   update(dt: number, _playerPos: Vec2): void {
     this.prevPos = new Vec2(this.pos.x, this.pos.y);
     this.fireRequests = [];
     this.summonRequests = 0;
+    this.phaseChangedThisTick = false;
 
     const prevPhase = this.phase;
     this.phase = phaseForHpFraction(this.health.fraction());
@@ -98,6 +102,7 @@ export class Boss {
     if (this.phase !== prevPhase) {
       this.phaseTimer = 0;
       this.summonTimer = 0;
+      this.phaseChangedThisTick = true;
     }
 
     if (this.phase === 'awakening') {
