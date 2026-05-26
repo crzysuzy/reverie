@@ -601,7 +601,7 @@ export class GameScene implements Scene {
 
     this.runTime += dt;
 
-    if (this.runTime >= 5 && this.boss === null) {
+    if (this.runTime >= 390 && this.boss === null) {
       this.spawnBoss();
     }
 
