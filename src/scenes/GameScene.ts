@@ -125,7 +125,7 @@ export class GameScene implements Scene {
   }
 
   private screenToWorld(sx: number, sy: number): Vec2 {
-    return new Vec2(sx - this.baseX, sy - this.baseY);
+    return new Vec2(sx - this.baseX + this.player.pos.x, sy - this.baseY + this.player.pos.y);
   }
 
   private fireProjectile(): void {
@@ -737,9 +737,12 @@ export class GameScene implements Scene {
     if (this.boss) this.boss.render(alpha);
 
     const o = this.shake.currentOffset();
-    this.world.position.set(this.baseX + o.x, this.baseY + o.y);
+    // Camera follow: keep the interpolated player visually centered on screen.
+    const camX = this.baseX - this.player.view.position.x + o.x;
+    const camY = this.baseY - this.player.view.position.y + o.y;
+    this.world.position.set(camX, camY);
 
     const m = Input.mousePos();
-    this.crosshair.position.set(m.x - this.baseX, m.y - this.baseY);
+    this.crosshair.position.set(m.x - camX, m.y - camY);
   }
 }
