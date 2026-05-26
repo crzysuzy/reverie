@@ -1,6 +1,7 @@
 import { Graphics, Container } from 'pixi.js';
 import { Vec2 } from '../util/Vec2';
 import { Input } from '../input/Input';
+import { Gamepad } from '../input/Gamepad';
 import { Dodge } from '../abilities/Dodge';
 import { PrimaryCast } from '../abilities/PrimaryCast';
 import { Health } from '../components/Health';
@@ -47,7 +48,7 @@ export class Player {
   update(dt: number): void {
     this.prevPos = new Vec2(this.pos.x, this.pos.y);
 
-    if (Input.wasPressed('Space')) {
+    if (Input.wasPressed('Space') || Gamepad.wasPressedA() || Gamepad.wasPressedB()) {
       if (this.dodge.trigger(Input.movement())) {
         Audio.play('dodge', { volume: 0.5 });
       }

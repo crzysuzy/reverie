@@ -36,6 +36,7 @@ async function start() {
   );
 
   app.ticker.add(() => {
+    Input.poll();
     const now = performance.now();
     const realDt = (now - lastT) / 1000;
     lastT = now;

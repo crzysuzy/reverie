@@ -16,6 +16,7 @@ import { ParticleSystem } from '../fx/Particles';
 import { HitFlash } from '../fx/HitFlash';
 import { DamageNumberSystem } from '../fx/DamageNumber';
 import { Input } from '../input/Input';
+import { Gamepad } from '../input/Gamepad';
 import { Vec2 } from '../util/Vec2';
 import { Pool } from '../util/Pool';
 import { CollisionSystem } from '../systems/CollisionSystem';
@@ -162,12 +163,10 @@ export class GameScene implements Scene {
     this.root.removeChildren();
   }
 
-  private screenToWorld(sx: number, sy: number): Vec2 {
-    return new Vec2(sx - this.baseX + this.player.pos.x, sy - this.baseY + this.player.pos.y);
-  }
-
   private fireProjectile(): void {
-    const target = this.screenToWorld(Input.mousePos().x, Input.mousePos().y);
+    const playerScreen = new Vec2(this.baseX, this.baseY);
+    const aim = Input.aimVector(playerScreen);
+    const target = new Vec2(this.player.pos.x + aim.x * 1000, this.player.pos.y + aim.y * 1000);
     const result = this.player.primary.tryCast(this.player.pos, target, this.currentPlan);
     if (!result) return;
     Audio.play('cast', { volume: 0.6 });
@@ -691,7 +690,7 @@ export class GameScene implements Scene {
     HitFlash.update(dt);
     Audio.tickDuck(dt);
 
-    if (Input.isDown('Mouse0')) this.fireProjectile();
+    if (Input.isDown('Mouse0') || Gamepad.state().rightTrigger) this.fireProjectile();
 
     // Spawn director — replaces all debug spawn keys.
     this.spawner.update(dt, {
@@ -835,7 +834,17 @@ export class GameScene implements Scene {
     const camY = this.baseY - this.player.view.position.y + o.y;
     this.world.position.set(camX, camY);
 
-    const m = Input.mousePos();
-    this.crosshair.position.set(m.x - camX, m.y - camY);
+    if (Input.gamepadActive()) {
+      const playerScreen = new Vec2(this.baseX, this.baseY);
+      const aim = Input.aimVector(playerScreen);
+      const CROSSHAIR_DIST = 80;
+      this.crosshair.position.set(
+        this.baseX + aim.x * CROSSHAIR_DIST - camX,
+        this.baseY + aim.y * CROSSHAIR_DIST - camY,
+      );
+    } else {
+      const m = Input.mousePos();
+      this.crosshair.position.set(m.x - camX, m.y - camY);
+    }
   }
 }
