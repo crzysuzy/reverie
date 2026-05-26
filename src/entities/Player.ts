@@ -4,6 +4,7 @@ import { Input } from '../input/Input';
 import { Dodge } from '../abilities/Dodge';
 import { PrimaryCast } from '../abilities/PrimaryCast';
 import { Health } from '../components/Health';
+import { Audio } from '../audio/AudioManager';
 
 const PLAYER_SPEED = 240;
 const PLAYER_RADIUS = 14;
@@ -39,6 +40,7 @@ export class Player {
     if (this.health.isDead()) return false;
     this.health.damage(amount);
     this.hitInvulnTimer = HIT_INVULN_TIME;
+    Audio.play('player-hurt', { volume: 0.7 });
     return true;
   }
 
@@ -46,7 +48,9 @@ export class Player {
     this.prevPos = new Vec2(this.pos.x, this.pos.y);
 
     if (Input.wasPressed('Space')) {
-      this.dodge.trigger(Input.movement());
+      if (this.dodge.trigger(Input.movement())) {
+        Audio.play('dodge', { volume: 0.5 });
+      }
     }
     this.dodge.update(dt);
     this.primary.update(dt);

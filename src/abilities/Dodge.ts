@@ -14,11 +14,12 @@ export class Dodge {
     return this.timeSinceTrigger >= DODGE_COOLDOWN;
   }
 
-  trigger(dir: Vec2): void {
-    if (!this.canTrigger()) return;
-    if (dir.x === 0 && dir.y === 0) return;
+  trigger(dir: Vec2): boolean {
+    if (!this.canTrigger()) return false;
+    if (dir.x === 0 && dir.y === 0) return false;
     this.direction = dir.normalize();
     this.timeSinceTrigger = 0;
+    return true;
   }
 
   update(dt: number): void {

@@ -34,6 +34,7 @@ import { RunComplete } from '../ui/RunComplete';
 import { DeathOverlay } from '../ui/DeathOverlay';
 import { Health } from '../components/Health';
 import { blendColors } from '../util/colorBlend';
+import { Audio } from '../audio/AudioManager';
 
 export class GameScene implements Scene {
   readonly root = new Container();
@@ -110,6 +111,28 @@ export class GameScene implements Scene {
 
     this.recenter();
     window.addEventListener('resize', () => this.recenter());
+
+    // Audio registry. Files lazy-loaded by Howler on first play.
+    Audio.register('cast', '/assets/audio/sfx/cast.mp3', 'sfx');
+    Audio.register('hit-light', '/assets/audio/sfx/hit-light.mp3', 'sfx');
+    Audio.register('hit-heavy', '/assets/audio/sfx/hit-heavy.mp3', 'sfx');
+    Audio.register('enemy-death', '/assets/audio/sfx/enemy-death.mp3', 'sfx');
+    Audio.register('player-hurt', '/assets/audio/sfx/player-hurt.mp3', 'sfx');
+    Audio.register('dodge', '/assets/audio/sfx/dodge.mp3', 'sfx');
+    Audio.register('essence-absorb', '/assets/audio/sfx/essence-absorb.mp3', 'sfx');
+    Audio.register('threshold-chime', '/assets/audio/sfx/threshold-chime.mp3', 'sfx');
+    Audio.register('mutation-offering-open', '/assets/audio/sfx/mutation-offering-open.mp3', 'sfx');
+    Audio.register('mutation-pick', '/assets/audio/sfx/mutation-pick.mp3', 'sfx');
+    Audio.register('boss-spawn', '/assets/audio/sfx/boss-spawn.mp3', 'sfx');
+    Audio.register('boss-phase-change', '/assets/audio/sfx/boss-phase-change.mp3', 'sfx');
+    Audio.register('boss-death', '/assets/audio/sfx/boss-death.mp3', 'sfx');
+    Audio.register('win', '/assets/audio/sfx/win.mp3', 'sfx');
+    Audio.register('lose', '/assets/audio/sfx/lose.mp3', 'sfx');
+    Audio.register('ui-hover', '/assets/audio/sfx/ui-hover.mp3', 'sfx');
+    Audio.register('ui-click', '/assets/audio/sfx/ui-click.mp3', 'sfx');
+    Audio.register('step-1', '/assets/audio/sfx/step-1.mp3', 'sfx');
+    Audio.register('step-2', '/assets/audio/sfx/step-2.mp3', 'sfx');
+    Audio.register('step-3', '/assets/audio/sfx/step-3.mp3', 'sfx');
   }
 
   private recenter(): void {
@@ -132,6 +155,7 @@ export class GameScene implements Scene {
     const target = this.screenToWorld(Input.mousePos().x, Input.mousePos().y);
     const result = this.player.primary.tryCast(this.player.pos, target, this.currentPlan);
     if (!result) return;
+    Audio.play('cast', { volume: 0.6 });
     const cfg: ProjectileConfig = {
       radius: this.currentPlan.projectileRadius,
       color: this.currentPlan.color,
@@ -220,6 +244,7 @@ export class GameScene implements Scene {
     const b = new Boss();
     b.spawn(new Vec2(0, 0));
     this.bossLayer.addChild(b.view);
+    Audio.play('boss-spawn', { volume: 1.0 });
     this.boss = b;
   }
 
@@ -324,6 +349,7 @@ export class GameScene implements Scene {
       this.combat.hit(enemy, damage, {
         onHit: () => {
           HitFlash.flash(enemyRef.view);
+          Audio.play('hit-light', { volume: 0.5 });
           this.damageNumbers.spawn(enemyRef.pos, damage, 0xffe066);
           // Fire on-hit hooks (lifesteal, etc.)
           const hitCtx: HitContext = {
@@ -339,6 +365,7 @@ export class GameScene implements Scene {
           this.particles.burst(enemyRef.pos, 18, killColor);
           this.shake.pulse(12);
           this.enemiesKilled++;
+          Audio.play('enemy-death', { volume: 0.6 });
           this.dropEssence(new Vec2(enemyRef.pos.x, enemyRef.pos.y));
           if (onAfterKill) onAfterKill(new Vec2(enemyRef.pos.x, enemyRef.pos.y));
           // Fire on-kill hooks (detonate, etc.). Capture enemies BEFORE despawn
@@ -395,6 +422,7 @@ export class GameScene implements Scene {
       const applied = player.damage(proj.damage);
       if (applied) {
         this.shake.pulse(8);
+        Audio.play('hit-heavy', { volume: 0.8 });
       }
       proj.expire();
       this.enemyProjectiles.release(proj);
@@ -436,6 +464,7 @@ export class GameScene implements Scene {
           this.particles.burst(boss.pos, 40, 0x40103f);
           this.shake.pulse(30);
           boss.despawn();
+          Audio.play('boss-death', { volume: 1.0 });
           this.sceneState = 'won';
         },
       });
@@ -458,6 +487,7 @@ export class GameScene implements Scene {
     for (const [boss, player] of pairs) {
       if (player.damage(boss.contactDamage)) {
         this.shake.pulse(8);
+        Audio.play('hit-heavy', { volume: 0.8 });
       }
     }
   }
@@ -474,7 +504,9 @@ export class GameScene implements Scene {
       this.particles.burst(essence.pos, 4, 0xc0a0ff);
       essence.despawn();
       this.essences.release(essence);
+      Audio.play('essence-absorb', { volume: 0.4 });
       if (triggered && !this.mutationDeck.isEmpty()) {
+        Audio.play('threshold-chime', { volume: 0.7 });
         this.openPicker();
       }
     }
@@ -484,6 +516,7 @@ export class GameScene implements Scene {
     const ids = this.mutationDeck.draw(3);
     if (ids.length === 0) return;
     this.picker.open(ids, window.innerWidth, window.innerHeight);
+    Audio.play('mutation-offering-open', { volume: 0.6 });
     this.sceneState = 'picking';
   }
 
@@ -561,12 +594,14 @@ export class GameScene implements Scene {
       if (this.sceneState !== 'dead') {
         this.sceneState = 'dead';
         this.deathOverlay.open(window.innerWidth, window.innerHeight);
+        Audio.play('lose', { volume: 0.8 });
       }
       this.shake.update(dt);
       this.particles.update(dt);
       this.damageNumbers.update(dt);
       HitFlash.update(dt);
       if (this.deathOverlay.update()) {
+        Audio.play('ui-click', { volume: 0.5 });
         this.reset();
       }
       return;
@@ -577,6 +612,7 @@ export class GameScene implements Scene {
       if (pickedId) {
         const m = ALL_MUTATIONS.find((x) => x.id === pickedId)!;
         this.applyMutation(m);
+        Audio.play('mutation-pick', { volume: 0.7 });
         this.picker.close();
         this.sceneState = 'playing';
       }
@@ -592,8 +628,10 @@ export class GameScene implements Scene {
           window.innerWidth,
           window.innerHeight,
         );
+        Audio.play('win', { volume: 0.8 });
       }
       if (this.runComplete.update()) {
+        Audio.play('ui-click', { volume: 0.5 });
         this.reset();
       }
       return;
