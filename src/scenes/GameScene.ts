@@ -128,22 +128,22 @@ export class GameScene implements Scene {
     // Audio registry. Files lazy-loaded by Howler on first play.
     // Filenames match assets/audio/sfx-sourcing.md (the curated Freesound list).
     Audio.register('cast', '/assets/audio/sfx/cast.wav', 'sfx');
-    Audio.register('hit-light', '/assets/audio/sfx/hit-light.wav', 'sfx');
+    Audio.register('hit-light', '/assets/audio/sfx/hit-light.ogg', 'sfx');
     Audio.register('hit-heavy', '/assets/audio/sfx/hit-heavy.wav', 'sfx');
-    Audio.register('enemy-death', '/assets/audio/sfx/enemy-death-small.wav', 'sfx');
-    Audio.register('player-hurt', '/assets/audio/sfx/player-hurt.wav', 'sfx');
-    Audio.register('dodge', '/assets/audio/sfx/dodge.wav', 'sfx');
+    Audio.register('enemy-death', '/assets/audio/sfx/enemy-death-small.flac', 'sfx');
+    Audio.register('player-hurt', '/assets/audio/sfx/player-hurt.mp3', 'sfx');
+    Audio.register('dodge', '/assets/audio/sfx/dodge.flac', 'sfx');
     Audio.register('essence-absorb', '/assets/audio/sfx/essence-absorb.wav', 'sfx');
     Audio.register('threshold-chime', '/assets/audio/sfx/threshold-chime.wav', 'sfx');
     Audio.register('mutation-offering-open', '/assets/audio/sfx/mutation-offering-open.wav', 'sfx');
     Audio.register('mutation-pick', '/assets/audio/sfx/mutation-pick.wav', 'sfx');
     Audio.register('boss-spawn', '/assets/audio/sfx/boss-spawn-rumble.wav', 'sfx');
     Audio.register('boss-phase-change', '/assets/audio/sfx/boss-phase-change.wav', 'sfx');
-    Audio.register('boss-death', '/assets/audio/sfx/enemy-death-boss.wav', 'sfx');
+    Audio.register('boss-death', '/assets/audio/sfx/enemy-death-boss.flac', 'sfx');
     Audio.register('win', '/assets/audio/sfx/win-stinger.wav', 'sfx');
-    Audio.register('lose', '/assets/audio/sfx/lose-descent.wav', 'sfx');
+    Audio.register('lose', '/assets/audio/sfx/lose-descent.mp3', 'sfx');
     Audio.register('ui-hover', '/assets/audio/sfx/ui-hover.wav', 'sfx');
-    Audio.register('ui-click', '/assets/audio/sfx/ui-click.wav', 'sfx');
+    Audio.register('ui-click', '/assets/audio/sfx/ui-click.ogg', 'sfx');
     Audio.register('step-1', '/assets/audio/sfx/footstep-1.wav', 'sfx');
     Audio.register('step-2', '/assets/audio/sfx/footstep-2.wav', 'sfx');
     Audio.register('step-3', '/assets/audio/sfx/footstep-3.wav', 'sfx');
