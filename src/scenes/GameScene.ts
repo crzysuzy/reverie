@@ -35,6 +35,7 @@ import { DeathOverlay } from '../ui/DeathOverlay';
 import { Health } from '../components/Health';
 import { blendColors } from '../util/colorBlend';
 import { Audio } from '../audio/AudioManager';
+import { panFromOffset } from '../audio/PositionalSFX';
 
 export class GameScene implements Scene {
   readonly root = new Container();
@@ -133,6 +134,8 @@ export class GameScene implements Scene {
     Audio.register('step-1', '/assets/audio/sfx/step-1.mp3', 'sfx');
     Audio.register('step-2', '/assets/audio/sfx/step-2.mp3', 'sfx');
     Audio.register('step-3', '/assets/audio/sfx/step-3.mp3', 'sfx');
+    Audio.register('music-main', '/assets/audio/music/main-loop.mp3', 'music');
+    Audio.play('music-main', { loop: true, volume: 1.0 });
   }
 
   private recenter(): void {
@@ -349,7 +352,10 @@ export class GameScene implements Scene {
       this.combat.hit(enemy, damage, {
         onHit: () => {
           HitFlash.flash(enemyRef.view);
-          Audio.play('hit-light', { volume: 0.5 });
+          Audio.play('hit-light', {
+            volume: 0.5,
+            pan: panFromOffset(enemyRef.pos.x, this.player.pos.x, window.innerWidth / 2),
+          });
           this.damageNumbers.spawn(enemyRef.pos, damage, 0xffe066);
           // Fire on-hit hooks (lifesteal, etc.)
           const hitCtx: HitContext = {
@@ -365,7 +371,10 @@ export class GameScene implements Scene {
           this.particles.burst(enemyRef.pos, 18, killColor);
           this.shake.pulse(12);
           this.enemiesKilled++;
-          Audio.play('enemy-death', { volume: 0.6 });
+          Audio.play('enemy-death', {
+            volume: 0.6,
+            pan: panFromOffset(enemyRef.pos.x, this.player.pos.x, window.innerWidth / 2),
+          });
           this.dropEssence(new Vec2(enemyRef.pos.x, enemyRef.pos.y));
           if (onAfterKill) onAfterKill(new Vec2(enemyRef.pos.x, enemyRef.pos.y));
           // Fire on-kill hooks (detonate, etc.). Capture enemies BEFORE despawn
@@ -423,6 +432,7 @@ export class GameScene implements Scene {
       if (applied) {
         this.shake.pulse(8);
         Audio.play('hit-heavy', { volume: 0.8 });
+        Audio.triggerDuck(0.2, 0.4);
       }
       proj.expire();
       this.enemyProjectiles.release(proj);
@@ -488,6 +498,7 @@ export class GameScene implements Scene {
       if (player.damage(boss.contactDamage)) {
         this.shake.pulse(8);
         Audio.play('hit-heavy', { volume: 0.8 });
+        Audio.triggerDuck(0.2, 0.4);
       }
     }
   }
@@ -648,6 +659,7 @@ export class GameScene implements Scene {
     this.particles.update(dt);
     this.damageNumbers.update(dt);
     HitFlash.update(dt);
+    Audio.tickDuck(dt);
 
     if (Input.isDown('Mouse0')) this.fireProjectile();
 

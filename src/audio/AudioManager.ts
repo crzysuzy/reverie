@@ -30,6 +30,10 @@ export class AudioManager {
   sfxVolume = 1.0;
   musicVolume = 0.6;
   duckFactor = 1.0;
+  private duckActive = false;
+  private duckElapsed = 0;
+  private duckDuration = 0.2;
+  private duckFloor = 0.4;
 
   register(id: string, url: string, channel: Channel): void {
     if (this.sounds.has(id)) return;
@@ -76,6 +80,28 @@ export class AudioManager {
       const vol = masterMix(this.master, this.musicVolume * this.duckFactor, 1);
       reg.howl.volume(vol, soundId);
     }
+  }
+
+  /** Trigger a duck — momentary music dip. Replaces any in-flight duck. */
+  triggerDuck(duration = 0.2, floor = 0.4): void {
+    this.duckActive = true;
+    this.duckElapsed = 0;
+    this.duckDuration = duration;
+    this.duckFloor = floor;
+  }
+
+  /** Advance the ducking envelope by `dt` seconds. Call once per frame. */
+  tickDuck(dt: number): void {
+    if (!this.duckActive) return;
+    this.duckElapsed += dt;
+    if (this.duckElapsed >= this.duckDuration) {
+      this.duckActive = false;
+      this.setDuckFactor(1);
+      return;
+    }
+    const t = this.duckElapsed / this.duckDuration;
+    const factor = this.duckFloor + (1 - this.duckFloor) * t;
+    this.setDuckFactor(factor);
   }
 }
 
