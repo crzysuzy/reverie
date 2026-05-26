@@ -37,6 +37,9 @@ import { blendColors } from '../util/colorBlend';
 import { Audio } from '../audio/AudioManager';
 import { panFromOffset } from '../audio/PositionalSFX';
 import { TimeScale } from '../util/TimeScale';
+import { RGBSplitFilter } from 'pixi-filters';
+import { Vignette } from '../fx/Vignette';
+import { hpToIntensity } from '../fx/HpToIntensity';
 
 export class GameScene implements Scene {
   readonly root = new Container();
@@ -66,6 +69,8 @@ export class GameScene implements Scene {
   private essenceLayer = new Container();
   private enemyLayer = new Container();
   private bossLayer = new Container();
+  private chromaFilter = new RGBSplitFilter();
+  private vignette = new Vignette();
   private collisions = new CollisionSystem();
   private combat = new CombatSystem();
   private spawner = new SpawnSystem();
@@ -97,6 +102,9 @@ export class GameScene implements Scene {
   enter(): void {
     this.root.addChild(this.world);
     this.root.addChild(this.ui);
+
+    this.world.filters = [this.chromaFilter];
+    this.ui.addChild(this.vignette.container);
 
     this.world.addChild(this.bossLayer);
     this.world.addChild(this.enemyLayer);
@@ -147,6 +155,7 @@ export class GameScene implements Scene {
     this.hud.resize(window.innerWidth, window.innerHeight);
     this.picker.resize(window.innerWidth, window.innerHeight);
     this.deathOverlay.resize(window.innerWidth, window.innerHeight);
+    this.vignette.resize(window.innerWidth, window.innerHeight);
   }
 
   exit(): void {
@@ -597,6 +606,9 @@ export class GameScene implements Scene {
     this.enemiesKilled = 0;
     this.dyingTimer = 0;
     TimeScale.reset();
+    this.chromaFilter.red = { x: 0, y: 0 };
+    this.chromaFilter.green = { x: 0, y: 0 };
+    this.vignette.setIntensity(0);
 
     // Overlays.
     this.picker.close();
@@ -784,6 +796,13 @@ export class GameScene implements Scene {
     this.handleProjectileHitsOnBoss(activeProjectiles);
     this.handleBossHitsOnPlayer();
     this.handleEssenceAbsorption();
+
+    // HP-driven FX: chromatic aberration on world + vignette on UI.
+    const fxIntensity = hpToIntensity(this.player.health.fraction());
+    const px = fxIntensity * 6;
+    this.chromaFilter.red = { x: px, y: 0 };
+    this.chromaFilter.green = { x: -px * 0.5, y: 0 };
+    this.vignette.setIntensity(fxIntensity);
 
     // HUD
     this.hud.setHpFraction(this.player.health.fraction());
