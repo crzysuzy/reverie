@@ -30,6 +30,8 @@ import { Mutation, composePlan, HitContext, KillContext } from '../abilities/Mut
 import { ALL_MUTATIONS } from '../content/mutations';
 import { MutationDeck } from '../abilities/MutationDeck';
 import { MutationPicker } from '../ui/MutationPicker';
+import { RunComplete } from '../ui/RunComplete';
+import { Health } from '../components/Health';
 import { blendColors } from '../util/colorBlend';
 
 export class GameScene implements Scene {
@@ -72,6 +74,7 @@ export class GameScene implements Scene {
   private sceneState: 'playing' | 'picking' | 'won' | 'dead' = 'playing';
   private enemiesKilled = 0;
   private picker = new MutationPicker();
+  private runComplete = new RunComplete();
   private hud = new HUD();
   private baseX = 0;
   private baseY = 0;
@@ -101,6 +104,7 @@ export class GameScene implements Scene {
 
     this.ui.addChild(this.hud.container);
     this.ui.addChild(this.picker.container);
+    this.ui.addChild(this.runComplete.container);
 
     this.dimOverlay = new Graphics();
     this.ui.addChild(this.dimOverlay);
@@ -494,6 +498,75 @@ export class GameScene implements Scene {
     this.dimOverlay.visible = true;
   }
 
+  /**
+   * Full in-place scene reset for the Play Again button. Despawns all pooled
+   * entities, clears mutations, resets sub-systems, and starts a fresh run.
+   */
+  reset(): void {
+    // Despawn all active pool items.
+    this.projectiles.forEachActive((p) => {
+      p.expire();
+      this.projectiles.release(p);
+    });
+    this.enemyProjectiles.forEachActive((p) => {
+      p.expire();
+      this.enemyProjectiles.release(p);
+    });
+    this.husks.forEachActive((e) => {
+      e.despawn();
+      this.husks.release(e);
+    });
+    this.motes.forEachActive((e) => {
+      e.despawn();
+      this.motes.release(e);
+    });
+    this.splinters.forEachActive((e) => {
+      e.despawn();
+      this.splinters.release(e);
+    });
+    this.effigies.forEachActive((e) => {
+      e.despawn();
+      this.effigies.release(e);
+    });
+    this.echoes.forEachActive((e) => {
+      e.despawn();
+      this.echoes.release(e);
+    });
+    this.essences.forEachActive((e) => {
+      e.despawn();
+      this.essences.release(e);
+    });
+
+    // Boss.
+    if (this.boss) {
+      this.boss.despawn();
+      if (this.bossLayer.children.includes(this.boss.view)) {
+        this.bossLayer.removeChild(this.boss.view);
+      }
+      this.boss = null;
+    }
+
+    // Player.
+    this.player.pos = new Vec2(0, 0);
+    this.player.prevPos = new Vec2(0, 0);
+    this.player.health = new Health(100);
+
+    // Sub-systems.
+    this.essenceTracker = new EssenceTracker();
+    this.mutationDeck = new MutationDeck(ALL_MUTATIONS.map((m) => m.id));
+    this.activeMutations = [];
+    this.currentPlan = baseShotPlan();
+    this.spawner.reset();
+    this.runTime = 0;
+    this.enemiesKilled = 0;
+
+    // Overlays.
+    this.picker.close();
+    this.runComplete.close();
+    if (this.dimOverlay) this.dimOverlay.visible = false;
+    this.sceneState = 'playing';
+  }
+
   update(dt: number): void {
     if (this.player.health.isDead()) {
       this.sceneState = 'dead';
@@ -514,6 +587,22 @@ export class GameScene implements Scene {
         this.sceneState = 'playing';
       }
       return; // freeze gameplay while picker is open
+    }
+
+    if (this.sceneState === 'won') {
+      if (!this.runComplete.container.visible) {
+        this.runComplete.open(
+          this.runTime,
+          this.enemiesKilled,
+          this.activeMutations.map((m) => m.color),
+          window.innerWidth,
+          window.innerHeight,
+        );
+      }
+      if (this.runComplete.update()) {
+        this.reset();
+      }
+      return;
     }
 
     this.runTime += dt;
