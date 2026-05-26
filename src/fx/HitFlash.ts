@@ -1,18 +1,30 @@
 import { Container, Sprite, Graphics } from 'pixi.js';
+import { ColorMatrixFilter } from 'pixi.js';
 
-const FLASH_DURATION = 0.08; // seconds
+const FLASH_DURATION = 0.08; // 80ms
 
-// Anything that has the runtime `tint` field. Graphics, Sprite, and Container
-// all qualify in PixiJS v8 — the type union mirrors Enemy.view so compound
-// enemy views (e.g. Splinter's Container in M3.3) work too.
 type Tintable = Container | Sprite | Graphics;
 
 interface Tracked {
   target: Tintable;
-  originalTint: number;
+  filter: ColorMatrixFilter;
+  prevFilters: ReturnType<typeof snapshotFilters>;
   remaining: number;
 }
 
+function snapshotFilters(target: Tintable): unknown[] {
+  // PixiJS 8: filters can be null, a single Filter, or an array.
+  if (target.filters == null) return [];
+  if (Array.isArray(target.filters)) return [...target.filters];
+  return [target.filters];
+}
+
+/**
+ * Pure-white flash overlay via ColorMatrixFilter for 80ms then removed.
+ * Preserves the previous API (flash + update) so call sites don't change.
+ * Unlike the old tint-swap, this overrides whatever tint or color the
+ * underlying sprite/graphics had — a true white pulse.
+ */
 class HitFlashManager {
   private tracked: Tracked[] = [];
 
@@ -22,12 +34,17 @@ class HitFlashManager {
       existing.remaining = FLASH_DURATION;
       return;
     }
-    this.tracked.push({
-      target,
-      originalTint: target.tint,
-      remaining: FLASH_DURATION,
-    });
-    target.tint = 0xffffff;
+    const filter = new ColorMatrixFilter();
+    // Force every pixel to white, preserve alpha: rows are [r g b a o].
+    filter.matrix = [
+      0, 0, 0, 0, 1,
+      0, 0, 0, 0, 1,
+      0, 0, 0, 0, 1,
+      0, 0, 0, 1, 0,
+    ];
+    const prevFilters = snapshotFilters(target);
+    target.filters = [...prevFilters, filter] as never;
+    this.tracked.push({ target, filter, prevFilters, remaining: FLASH_DURATION });
   }
 
   update(dt: number): void {
@@ -35,7 +52,12 @@ class HitFlashManager {
       const t = this.tracked[i]!;
       t.remaining -= dt;
       if (t.remaining <= 0) {
-        t.target.tint = t.originalTint;
+        // Restore the exact filter state from before the flash.
+        if (t.prevFilters.length === 0) {
+          t.target.filters = null as never;
+        } else {
+          t.target.filters = t.prevFilters as never;
+        }
         this.tracked.splice(i, 1);
       }
     }
