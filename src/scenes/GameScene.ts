@@ -69,7 +69,8 @@ export class GameScene implements Scene {
   private activeMutations: Mutation[] = [];
   /** Pool of mutations still available to offer. */
   private mutationDeck = new MutationDeck(ALL_MUTATIONS.map((m) => m.id));
-  private sceneState: 'playing' | 'picking' = 'playing';
+  private sceneState: 'playing' | 'picking' | 'won' | 'dead' = 'playing';
+  private enemiesKilled = 0;
   private picker = new MutationPicker();
   private hud = new HUD();
   private baseX = 0;
@@ -335,6 +336,7 @@ export class GameScene implements Scene {
         onKill: () => {
           this.particles.burst(enemyRef.pos, 18, killColor);
           this.shake.pulse(12);
+          this.enemiesKilled++;
           this.dropEssence(new Vec2(enemyRef.pos.x, enemyRef.pos.y));
           if (onAfterKill) onAfterKill(new Vec2(enemyRef.pos.x, enemyRef.pos.y));
           // Fire on-kill hooks (detonate, etc.). Capture enemies BEFORE despawn
@@ -431,8 +433,8 @@ export class GameScene implements Scene {
         onKill: () => {
           this.particles.burst(boss.pos, 40, 0x40103f);
           this.shake.pulse(30);
-          // Win-state transition lands in M5.6 — for M5.1 just despawn the view.
           boss.despawn();
+          this.sceneState = 'won';
         },
       });
 
@@ -494,6 +496,7 @@ export class GameScene implements Scene {
 
   update(dt: number): void {
     if (this.player.health.isDead()) {
+      this.sceneState = 'dead';
       this.shake.update(dt);
       this.particles.update(dt);
       this.damageNumbers.update(dt);
