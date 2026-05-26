@@ -31,6 +31,7 @@ import { ALL_MUTATIONS } from '../content/mutations';
 import { MutationDeck } from '../abilities/MutationDeck';
 import { MutationPicker } from '../ui/MutationPicker';
 import { RunComplete } from '../ui/RunComplete';
+import { DeathOverlay } from '../ui/DeathOverlay';
 import { Health } from '../components/Health';
 import { blendColors } from '../util/colorBlend';
 
@@ -75,11 +76,11 @@ export class GameScene implements Scene {
   private enemiesKilled = 0;
   private picker = new MutationPicker();
   private runComplete = new RunComplete();
+  private deathOverlay = new DeathOverlay();
   private hud = new HUD();
   private baseX = 0;
   private baseY = 0;
   private runTime = 0;
-  private dimOverlay: Graphics | null = null;
 
   constructor() {
     this.crosshair = new Graphics()
@@ -105,10 +106,7 @@ export class GameScene implements Scene {
     this.ui.addChild(this.hud.container);
     this.ui.addChild(this.picker.container);
     this.ui.addChild(this.runComplete.container);
-
-    this.dimOverlay = new Graphics();
-    this.ui.addChild(this.dimOverlay);
-    this.dimOverlay.visible = false;
+    this.ui.addChild(this.deathOverlay.container);
 
     this.recenter();
     window.addEventListener('resize', () => this.recenter());
@@ -118,8 +116,8 @@ export class GameScene implements Scene {
     this.baseX = window.innerWidth / 2;
     this.baseY = window.innerHeight / 2;
     this.hud.resize(window.innerWidth, window.innerHeight);
-    if (this.dimOverlay && this.dimOverlay.visible) this.showDimOverlay();
     this.picker.resize(window.innerWidth, window.innerHeight);
+    this.deathOverlay.resize(window.innerWidth, window.innerHeight);
   }
 
   exit(): void {
@@ -489,15 +487,6 @@ export class GameScene implements Scene {
     this.sceneState = 'picking';
   }
 
-  private showDimOverlay(): void {
-    if (!this.dimOverlay) return;
-    this.dimOverlay.clear();
-    this.dimOverlay
-      .rect(0, 0, window.innerWidth, window.innerHeight)
-      .fill({ color: 0x000000, alpha: 0.5 });
-    this.dimOverlay.visible = true;
-  }
-
   /**
    * Full in-place scene reset for the Play Again button. Despawns all pooled
    * entities, clears mutations, resets sub-systems, and starts a fresh run.
@@ -563,18 +552,23 @@ export class GameScene implements Scene {
     // Overlays.
     this.picker.close();
     this.runComplete.close();
-    if (this.dimOverlay) this.dimOverlay.visible = false;
+    this.deathOverlay.close();
     this.sceneState = 'playing';
   }
 
   update(dt: number): void {
     if (this.player.health.isDead()) {
-      this.sceneState = 'dead';
+      if (this.sceneState !== 'dead') {
+        this.sceneState = 'dead';
+        this.deathOverlay.open(window.innerWidth, window.innerHeight);
+      }
       this.shake.update(dt);
       this.particles.update(dt);
       this.damageNumbers.update(dt);
       HitFlash.update(dt);
-      this.showDimOverlay();
+      if (this.deathOverlay.update()) {
+        this.reset();
+      }
       return;
     }
 
