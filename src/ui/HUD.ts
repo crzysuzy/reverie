@@ -143,6 +143,12 @@ export class HUD {
     this.essenceLabel.text = `${count}/${threshold}`;
   }
 
+  setCastPrompt(label: string): void {
+    if (this.cooldownLabel.text !== label) {
+      this.cooldownLabel.text = label;
+    }
+  }
+
   setActiveMutations(colors: number[]): void {
     this.mutationRow.removeChildren();
     for (let i = 0; i < colors.length; i++) {

@@ -124,6 +124,14 @@ class GamepadManager {
     }
     return false;
   }
+
+  controllerType(): 'xbox' | 'ps' | 'generic' | 'none' {
+    if (!this.snap.connected) return 'none';
+    const id = this.snap.id.toLowerCase();
+    if (id.includes('xbox') || id.includes('xinput')) return 'xbox';
+    if (id.includes('playstation') || id.includes('dualshock') || id.includes('dualsense') || id.includes('054c')) return 'ps';
+    return 'generic';
+  }
 }
 
 export const Gamepad = new GamepadManager();

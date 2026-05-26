@@ -810,6 +810,14 @@ export class GameScene implements Scene {
     this.hud.setEssenceProgress(this.essenceTracker.getCount(), this.essenceTracker.threshold);
     this.hud.setActiveMutations(this.activeMutations.map((m) => m.color));
     this.hud.setBossHp(this.boss && this.boss.active && !this.boss.health.isDead() ? this.boss.health.fraction() : null);
+    const controller = Gamepad.controllerType();
+    let castPrompt = 'LMB';
+    if (controller !== 'none' && Input.gamepadActive()) {
+      if (controller === 'xbox') castPrompt = 'A';
+      else if (controller === 'ps') castPrompt = 'X';
+      else castPrompt = 'BTN';
+    }
+    this.hud.setCastPrompt(castPrompt);
 
     // Debug FX keys retained (handy for testing without combat)
     if (Input.wasPressed('KeyJ')) this.shake.pulse(20);
