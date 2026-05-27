@@ -23,7 +23,14 @@ async function start() {
 
   // Preload sprite textures so Sprite.from(url) is synchronous in entity constructors.
   // M7.7 replaces these direct loads with a single atlas.
-  await Assets.load('/assets/art/raw/player.png');
+  await Assets.load([
+    '/assets/art/raw/player.png',
+    '/assets/art/raw/husk.png',
+    '/assets/art/raw/mote.png',
+    '/assets/art/raw/splinter.png',
+    '/assets/art/raw/effigy.png',
+    '/assets/art/raw/echo.png',
+  ]);
 
   // sceneRoot is the stable parent for the future scene manager (M8).
   const sceneRoot = new Container();

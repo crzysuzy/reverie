@@ -1,4 +1,4 @@
-import { Graphics } from 'pixi.js';
+import { Sprite } from 'pixi.js';
 import { Vec2 } from '../../util/Vec2';
 import { Poolable } from '../../util/Pool';
 import { Health } from '../../components/Health';
@@ -8,7 +8,7 @@ const SPLINTER_SPEED = 60;
 const SPLINTER_HP = 25;
 const SPLINTER_CONTACT_DAMAGE = 5;
 const SPLINTER_RADIUS = 18;
-const SPLINTER_COLOR = 0xc060c0;
+const SPLINTER_SPRITE_HEIGHT = 80;
 
 export class Splinter implements Poolable {
   active = false;
@@ -18,11 +18,13 @@ export class Splinter implements Poolable {
   ai = new ChaseAI(SPLINTER_SPEED);
   readonly radius = SPLINTER_RADIUS;
   readonly contactDamage = SPLINTER_CONTACT_DAMAGE;
-  readonly view: Graphics;
+  readonly view: Sprite;
 
   constructor() {
-    this.view = new Graphics().circle(0, 0, SPLINTER_RADIUS).fill(0xffffff);
-    this.view.tint = SPLINTER_COLOR;
+    this.view = Sprite.from('/assets/art/raw/splinter.png');
+    this.view.anchor.set(0.5, 0.5);
+    this.view.height = SPLINTER_SPRITE_HEIGHT;
+    this.view.scale.x = this.view.scale.y;
     this.view.visible = false;
   }
 
@@ -31,7 +33,6 @@ export class Splinter implements Poolable {
     this.prevPos = new Vec2(at.x, at.y);
     this.health = new Health(SPLINTER_HP);
     this.view.visible = true;
-    this.view.tint = SPLINTER_COLOR;
   }
 
   update(dt: number, playerPos: Vec2): void {

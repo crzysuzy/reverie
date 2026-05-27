@@ -1,4 +1,4 @@
-import { Graphics } from 'pixi.js';
+import { Sprite } from 'pixi.js';
 import { Vec2 } from '../../util/Vec2';
 import { Poolable } from '../../util/Pool';
 import { Health } from '../../components/Health';
@@ -8,7 +8,7 @@ const MOTE_SPEED = 140;
 const MOTE_HP = 10;
 const MOTE_CONTACT_DAMAGE = 5;
 const MOTE_RADIUS = 10;
-const MOTE_COLOR = 0xff8888;
+const MOTE_SPRITE_HEIGHT = 36;
 
 export class Mote implements Poolable {
   active = false;
@@ -18,11 +18,13 @@ export class Mote implements Poolable {
   ai = new ChaseAI(MOTE_SPEED);
   readonly radius = MOTE_RADIUS;
   readonly contactDamage = MOTE_CONTACT_DAMAGE;
-  readonly view: Graphics;
+  readonly view: Sprite;
 
   constructor() {
-    this.view = new Graphics().circle(0, 0, MOTE_RADIUS).fill(0xffffff);
-    this.view.tint = MOTE_COLOR;
+    this.view = Sprite.from('/assets/art/raw/mote.png');
+    this.view.anchor.set(0.5, 0.5);
+    this.view.height = MOTE_SPRITE_HEIGHT;
+    this.view.scale.x = this.view.scale.y;
     this.view.visible = false;
   }
 
@@ -31,7 +33,6 @@ export class Mote implements Poolable {
     this.prevPos = new Vec2(at.x, at.y);
     this.health = new Health(MOTE_HP);
     this.view.visible = true;
-    this.view.tint = MOTE_COLOR;
   }
 
   update(dt: number, playerPos: Vec2): void {

@@ -1,4 +1,4 @@
-import { Graphics } from 'pixi.js';
+import { Sprite } from 'pixi.js';
 import { Vec2 } from '../../util/Vec2';
 import { Poolable } from '../../util/Pool';
 import { Health } from '../../components/Health';
@@ -8,7 +8,7 @@ const HUSK_SPEED = 90;
 const HUSK_HP = 30;
 const HUSK_CONTACT_DAMAGE = 10;
 const HUSK_RADIUS = 16;
-const HUSK_COLOR = 0xc04060;
+const HUSK_SPRITE_HEIGHT = 72;
 
 export class Husk implements Poolable {
   active = false;
@@ -18,12 +18,13 @@ export class Husk implements Poolable {
   ai = new ChaseAI(HUSK_SPEED);
   readonly radius = HUSK_RADIUS;
   readonly contactDamage = HUSK_CONTACT_DAMAGE;
-  readonly view: Graphics;
+  readonly view: Sprite;
 
   constructor() {
-    // White geometry + tint so HitFlash works (same pattern as M1.8 debug enemy).
-    this.view = new Graphics().circle(0, 0, HUSK_RADIUS).fill(0xffffff);
-    this.view.tint = HUSK_COLOR;
+    this.view = Sprite.from('/assets/art/raw/husk.png');
+    this.view.anchor.set(0.5, 0.5);
+    this.view.height = HUSK_SPRITE_HEIGHT;
+    this.view.scale.x = this.view.scale.y;
     this.view.visible = false;
   }
 
@@ -33,7 +34,6 @@ export class Husk implements Poolable {
     this.prevPos = new Vec2(at.x, at.y);
     this.health = new Health(HUSK_HP);
     this.view.visible = true;
-    this.view.tint = HUSK_COLOR;
   }
 
   update(dt: number, playerPos: Vec2): void {

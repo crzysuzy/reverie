@@ -1,4 +1,4 @@
-import { Graphics, Container } from 'pixi.js';
+import { Graphics, Container, Sprite } from 'pixi.js';
 import { Vec2 } from '../../util/Vec2';
 import { Poolable } from '../../util/Pool';
 import { Health } from '../../components/Health';
@@ -9,7 +9,7 @@ const EFFIGY_CHARGE_SPEED = 480;
 const EFFIGY_HP = 80;
 const EFFIGY_CONTACT_DAMAGE = 25;
 const EFFIGY_RADIUS = 22;
-const EFFIGY_COLOR = 0x804040;
+const EFFIGY_SPRITE_HEIGHT = 110;
 
 export class Effigy implements Poolable {
   active = false;
@@ -20,13 +20,15 @@ export class Effigy implements Poolable {
   readonly radius = EFFIGY_RADIUS;
   readonly contactDamage = EFFIGY_CONTACT_DAMAGE;
   readonly view: Container;
-  private body: Graphics;
+  private body: Sprite;
   private telegraph: Graphics;
 
   constructor() {
     this.view = new Container();
-    this.body = new Graphics().circle(0, 0, EFFIGY_RADIUS).fill(0xffffff);
-    this.body.tint = EFFIGY_COLOR;
+    this.body = Sprite.from('/assets/art/raw/effigy.png');
+    this.body.anchor.set(0.5, 0.5);
+    this.body.height = EFFIGY_SPRITE_HEIGHT;
+    this.body.scale.x = this.body.scale.y;
     this.telegraph = new Graphics();
     this.view.addChild(this.body);
     this.view.addChild(this.telegraph);
@@ -39,7 +41,6 @@ export class Effigy implements Poolable {
     this.health = new Health(EFFIGY_HP);
     this.ai.reset();
     this.view.visible = true;
-    this.body.tint = EFFIGY_COLOR;
     this.telegraph.clear();
   }
 

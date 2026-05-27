@@ -1,4 +1,4 @@
-import { Graphics, Container } from 'pixi.js';
+import { Graphics, Container, Sprite } from 'pixi.js';
 import { Vec2 } from '../../util/Vec2';
 import { Poolable } from '../../util/Pool';
 import { Health } from '../../components/Health';
@@ -6,7 +6,7 @@ import { TurretAI } from '../../ai/TurretAI';
 
 const ECHO_HP = 40;
 const ECHO_RADIUS = 14;
-const ECHO_COLOR = 0xff6060;
+const ECHO_SPRITE_HEIGHT = 72;
 const ECHO_SHOT_SPEED = 200;
 const ECHO_SHOT_DAMAGE = 10;
 const TELEGRAPH_LINE_LENGTH = 1000; // long enough to span the screen
@@ -26,13 +26,15 @@ export class Echo implements Poolable {
   ai = new TurretAI();
   readonly radius = ECHO_RADIUS;
   readonly view: Container;
-  private body: Graphics;
+  private body: Sprite;
   private telegraph: Graphics;
 
   constructor() {
     this.view = new Container();
-    this.body = new Graphics().circle(0, 0, ECHO_RADIUS).fill(0xffffff);
-    this.body.tint = ECHO_COLOR;
+    this.body = Sprite.from('/assets/art/raw/echo.png');
+    this.body.anchor.set(0.5, 0.5);
+    this.body.height = ECHO_SPRITE_HEIGHT;
+    this.body.scale.x = this.body.scale.y;
     this.telegraph = new Graphics();
     this.view.addChild(this.body);
     this.view.addChild(this.telegraph);
@@ -45,7 +47,6 @@ export class Echo implements Poolable {
     this.health = new Health(ECHO_HP);
     this.ai.reset();
     this.view.visible = true;
-    this.body.tint = ECHO_COLOR;
     this.telegraph.clear();
   }
 
