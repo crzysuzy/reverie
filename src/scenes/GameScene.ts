@@ -94,8 +94,11 @@ export class GameScene implements Scene {
   private baseX = 0;
   private baseY = 0;
   private runTime = 0;
+  private onQuitToTitle: () => void;
 
-  constructor() {
+  constructor(onQuitToTitle: () => void = () => {}) {
+    this.onQuitToTitle = onQuitToTitle;
+    void this.onQuitToTitle; // referenced in M8.3 pause overlay 'quit' action
     this.crosshair = new Graphics()
       .moveTo(-8, 0).lineTo(8, 0)
       .moveTo(0, -8).lineTo(0, 8)

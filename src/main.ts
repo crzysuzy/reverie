@@ -3,6 +3,8 @@ import { GameLoop } from './core/GameLoop';
 import { Time } from './core/Time';
 import { Input } from './input/Input';
 import { GameScene } from './scenes/GameScene';
+import { SceneManager } from './scenes/SceneManager';
+import { TitleScene } from './scenes/TitleScene';
 import { TimeScale } from './util/TimeScale';
 
 async function start() {
@@ -21,8 +23,7 @@ async function start() {
 
   Input.attach();
 
-  // Preload sprite textures so Sprite.from(url) is synchronous in entity constructors.
-  // M7.7 replaces these direct loads with a single atlas.
+  // Preload all sprite textures so Sprite.from(url) is synchronous in entity constructors.
   await Assets.load([
     '/assets/art/raw/player.png',
     '/assets/art/raw/husk.png',
@@ -40,18 +41,27 @@ async function start() {
     '/assets/art/raw/bg-paper.png',
   ]);
 
-  // sceneRoot is the stable parent for the future scene manager (M8).
   const sceneRoot = new Container();
   app.stage.addChild(sceneRoot);
 
-  const scene = new GameScene();
-  await scene.enter();
-  sceneRoot.addChild(scene.root);
+  const manager = new SceneManager(sceneRoot);
+
+  // main.ts owns both scenes; neither knows about the other directly.
+  // const arrows are not hoisted, so declare buildGameScene first; the forward
+  // reference to buildTitleScene from inside GameScene's quit-callback works
+  // because the arrow is invoked LATER, after both are defined.
+  const buildGameScene = (): GameScene => new GameScene(() => manager.transition(buildTitleScene()));
+  const buildTitleScene = (): TitleScene => new TitleScene(() => manager.transition(buildGameScene()));
+  await manager.setInitial(buildTitleScene());
+
+  window.addEventListener('resize', () => {
+    manager.onResize(window.innerWidth, window.innerHeight);
+  });
 
   let lastT = performance.now();
   const loop = new GameLoop(
-    (dt) => scene.update(dt),
-    (alpha) => scene.render(alpha),
+    (dt) => manager.update(dt),
+    (alpha) => manager.render(alpha),
   );
 
   app.ticker.add(() => {

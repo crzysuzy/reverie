@@ -6,4 +6,6 @@ export interface Scene {
   exit(): void;
   update(dt: number): void;
   render(alpha: number): void;
+  /** Optional viewport resize hook — manager broadcasts on window resize. */
+  onResize?(width: number, height: number): void;
 }
