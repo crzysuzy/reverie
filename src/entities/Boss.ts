@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Sprite, Texture } from 'pixi.js';
 import { Vec2 } from '../util/Vec2';
 import { Health } from '../components/Health';
 import {
@@ -11,7 +11,12 @@ import {
 const BOSS_HP = 600;
 const BOSS_RADIUS = 60;
 const BOSS_CONTACT_DAMAGE = 15;
-const BOSS_COLOR = 0x40103f;
+const BOSS_SPRITE_HEIGHT = 320;
+const BOSS_PHASE_TEXTURES: Record<BossPhase, string> = {
+  awakening: '/assets/art/raw/boss-awakening.png',
+  reaching: '/assets/art/raw/boss-reaching.png',
+  unraveling: '/assets/art/raw/boss-unraveling.png',
+};
 
 // Phase 1: Awakening — slow radial bursts.
 const PHASE1_BURST_INTERVAL = 2.0;
@@ -49,7 +54,7 @@ export class Boss {
   readonly radius = BOSS_RADIUS;
   readonly contactDamage = BOSS_CONTACT_DAMAGE;
   readonly view: Container;
-  private body: Graphics;
+  private body: Sprite;
 
   phase: BossPhase = 'awakening';
   /** Tick-local list of fire requests. Reset at the start of each update(). */
@@ -66,8 +71,10 @@ export class Boss {
 
   constructor() {
     this.view = new Container();
-    this.body = new Graphics().circle(0, 0, BOSS_RADIUS).fill(0xffffff);
-    this.body.tint = BOSS_COLOR;
+    this.body = Sprite.from(BOSS_PHASE_TEXTURES.awakening);
+    this.body.anchor.set(0.5, 0.5);
+    this.body.height = BOSS_SPRITE_HEIGHT;
+    this.body.scale.x = this.body.scale.y;
     this.view.addChild(this.body);
     this.view.visible = false;
   }
@@ -78,8 +85,8 @@ export class Boss {
     this.health = new Health(BOSS_HP);
     this.active = true;
     this.view.visible = true;
-    this.body.tint = BOSS_COLOR;
     this.phase = 'awakening';
+    this.setPhaseTexture('awakening');
     this.phaseTimer = 0;
     this.summonTimer = 0;
     this.burstOffset = 0;
@@ -87,6 +94,13 @@ export class Boss {
     this.fireRequests = [];
     this.summonRequests = 0;
     this.phaseChangedThisTick = false;
+  }
+
+  private setPhaseTexture(phase: BossPhase): void {
+    this.body.texture = Texture.from(BOSS_PHASE_TEXTURES[phase]);
+    // Re-apply height since texture swap resets the underlying baseSize.
+    this.body.height = BOSS_SPRITE_HEIGHT;
+    this.body.scale.x = this.body.scale.y;
   }
 
   update(dt: number, _playerPos: Vec2): void {
@@ -103,6 +117,7 @@ export class Boss {
       this.phaseTimer = 0;
       this.summonTimer = 0;
       this.phaseChangedThisTick = true;
+      this.setPhaseTexture(this.phase);
     }
 
     if (this.phase === 'awakening') {
