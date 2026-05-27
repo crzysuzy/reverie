@@ -33,6 +33,7 @@ import { MutationDeck } from '../abilities/MutationDeck';
 import { MutationPicker } from '../ui/MutationPicker';
 import { RunComplete } from '../ui/RunComplete';
 import { DeathOverlay } from '../ui/DeathOverlay';
+import { BossIndicator } from '../ui/BossIndicator';
 import { Health } from '../components/Health';
 import { blendColors } from '../util/colorBlend';
 import { Audio } from '../audio/AudioManager';
@@ -88,6 +89,7 @@ export class GameScene implements Scene {
   private picker = new MutationPicker();
   private runComplete = new RunComplete();
   private deathOverlay = new DeathOverlay();
+  private bossIndicator = new BossIndicator();
   private hud = new HUD();
   private baseX = 0;
   private baseY = 0;
@@ -121,6 +123,7 @@ export class GameScene implements Scene {
     this.ui.addChild(this.picker.container);
     this.ui.addChild(this.runComplete.container);
     this.ui.addChild(this.deathOverlay.container);
+    this.ui.addChild(this.bossIndicator.container);
 
     this.recenter();
     window.addEventListener('resize', () => this.recenter());
@@ -680,7 +683,8 @@ export class GameScene implements Scene {
 
     this.runTime += dt;
 
-    if (this.runTime >= 390 && this.boss === null) {
+    // DEBUG: boss spawn lowered for M7.4 visual testing. Restore to 390 (6:30) before M7.9.
+    if (this.runTime >= 5 && this.boss === null) {
       this.spawnBoss();
     }
 
@@ -855,5 +859,9 @@ export class GameScene implements Scene {
       const m = Input.mousePos();
       this.crosshair.position.set(m.x - camX, m.y - camY);
     }
+
+    // Off-screen boss indicator: only visible when boss is active and off-screen.
+    const bossPos = this.boss && this.boss.active ? this.boss.pos : null;
+    this.bossIndicator.update(bossPos, this.player.pos, window.innerWidth, window.innerHeight);
   }
 }
