@@ -12,7 +12,7 @@ const PLAYER_RADIUS = 14;
 const PLAYER_MAX_HP = 100;
 const HIT_INVULN_TIME = 0.6;
 /** Sprite render height in world units. Collision stays on `radius`. */
-const PLAYER_SPRITE_HEIGHT = 56;
+const PLAYER_SPRITE_HEIGHT = 96;
 
 export class Player {
   readonly view: Container;
