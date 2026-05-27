@@ -1,4 +1,4 @@
-import { Application, Container } from 'pixi.js';
+import { Application, Assets, Container } from 'pixi.js';
 import { GameLoop } from './core/GameLoop';
 import { Time } from './core/Time';
 import { Input } from './input/Input';
@@ -20,6 +20,10 @@ async function start() {
   host.appendChild(app.canvas);
 
   Input.attach();
+
+  // Preload sprite textures so Sprite.from(url) is synchronous in entity constructors.
+  // M7.7 replaces these direct loads with a single atlas.
+  await Assets.load('/assets/art/raw/player.png');
 
   // sceneRoot is the stable parent for the future scene manager (M8).
   const sceneRoot = new Container();
