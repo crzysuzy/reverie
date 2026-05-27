@@ -37,6 +37,7 @@ async function start() {
     '/assets/art/raw/projectile-enemy.png',
     '/assets/art/raw/essence.png',
     '/assets/art/raw/mutation-orb.png',
+    '/assets/art/raw/bg-paper.png',
   ]);
 
   // sceneRoot is the stable parent for the future scene manager (M8).

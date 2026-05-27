@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, TilingSprite, Texture } from 'pixi.js';
 import { Scene } from './Scene';
 import { Player } from '../entities/Player';
 import { Projectile } from '../entities/Projectile';
@@ -108,6 +108,18 @@ export class GameScene implements Scene {
 
     this.world.filters = [this.chromaFilter];
     this.ui.addChild(this.vignette.container);
+
+    // Paper-grain backdrop: tiles across a huge area so the player never sees an edge.
+    // Low alpha keeps it subordinate to characters/projectiles.
+    const BG_EXTENT = 10000;
+    const bg = new TilingSprite({
+      texture: Texture.from('/assets/art/raw/bg-paper.png'),
+      width: BG_EXTENT,
+      height: BG_EXTENT,
+    });
+    bg.position.set(-BG_EXTENT / 2, -BG_EXTENT / 2);
+    bg.alpha = 0.4;
+    this.world.addChild(bg);
 
     this.world.addChild(this.bossLayer);
     this.world.addChild(this.enemyLayer);
