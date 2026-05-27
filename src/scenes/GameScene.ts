@@ -33,6 +33,7 @@ import { MutationDeck } from '../abilities/MutationDeck';
 import { MutationPicker } from '../ui/MutationPicker';
 import { RunComplete } from '../ui/RunComplete';
 import { DeathOverlay } from '../ui/DeathOverlay';
+import { PauseOverlay } from '../ui/PauseOverlay';
 import { BossIndicator } from '../ui/BossIndicator';
 import { Health } from '../components/Health';
 import { blendColors } from '../util/colorBlend';
@@ -82,13 +83,14 @@ export class GameScene implements Scene {
   private activeMutations: Mutation[] = [];
   /** Pool of mutations still available to offer. */
   private mutationDeck = new MutationDeck(ALL_MUTATIONS.map((m) => m.id));
-  private sceneState: 'playing' | 'picking' | 'won' | 'dying' | 'dead' = 'playing';
+  private sceneState: 'playing' | 'paused' | 'picking' | 'won' | 'dying' | 'dead' = 'playing';
   private enemiesKilled = 0;
   /** Counts down during the 'dying' state — at zero, transition to 'dead' + open overlay. */
   private dyingTimer = 0;
   private picker = new MutationPicker();
   private runComplete = new RunComplete();
   private deathOverlay = new DeathOverlay();
+  private pauseOverlay = new PauseOverlay();
   private bossIndicator = new BossIndicator();
   private hud = new HUD();
   private baseX = 0;
@@ -98,7 +100,6 @@ export class GameScene implements Scene {
 
   constructor(onQuitToTitle: () => void = () => {}) {
     this.onQuitToTitle = onQuitToTitle;
-    void this.onQuitToTitle; // referenced in M8.3 pause overlay 'quit' action
     this.crosshair = new Graphics()
       .moveTo(-8, 0).lineTo(8, 0)
       .moveTo(0, -8).lineTo(0, 8)
@@ -138,6 +139,7 @@ export class GameScene implements Scene {
     this.ui.addChild(this.picker.container);
     this.ui.addChild(this.runComplete.container);
     this.ui.addChild(this.deathOverlay.container);
+    this.ui.addChild(this.pauseOverlay.container);
     this.ui.addChild(this.bossIndicator.container);
 
     this.recenter();
@@ -175,6 +177,7 @@ export class GameScene implements Scene {
     this.hud.resize(window.innerWidth, window.innerHeight);
     this.picker.resize(window.innerWidth, window.innerHeight);
     this.deathOverlay.resize(window.innerWidth, window.innerHeight);
+    this.pauseOverlay.resize(window.innerWidth, window.innerHeight);
     this.vignette.resize(window.innerWidth, window.innerHeight);
   }
 
@@ -632,10 +635,47 @@ export class GameScene implements Scene {
     this.picker.close();
     this.runComplete.close();
     this.deathOverlay.close();
+    this.pauseOverlay.close();
+    Audio.setDuckFactor(1);
     this.sceneState = 'playing';
   }
 
   update(dt: number): void {
+    // Esc toggles pause from the playing state. While paused, freeze update entirely.
+    if (this.sceneState === 'playing' && Input.wasPressed('Escape')) {
+      this.sceneState = 'paused';
+      this.pauseOverlay.open(window.innerWidth, window.innerHeight);
+      Audio.setDuckFactor(0.25);
+      return;
+    }
+    if (this.sceneState === 'paused') {
+      if (Input.wasPressed('Escape')) {
+        this.sceneState = 'playing';
+        this.pauseOverlay.close();
+        Audio.setDuckFactor(1);
+        return;
+      }
+      if (Input.wasPressed('Mouse0')) {
+        const m = Input.mousePos();
+        const action = this.pauseOverlay.hitTest(m.x, m.y);
+        if (action === 'resume') {
+          this.sceneState = 'playing';
+          this.pauseOverlay.close();
+          Audio.setDuckFactor(1);
+          Audio.play('ui-click', { volume: 0.5 });
+        } else if (action === 'restart') {
+          Audio.play('ui-click', { volume: 0.5 });
+          Audio.setDuckFactor(1);
+          this.reset();
+        } else if (action === 'quit') {
+          Audio.play('ui-click', { volume: 0.5 });
+          Audio.setDuckFactor(1);
+          this.onQuitToTitle();
+        }
+      }
+      return; // freeze entire update while paused
+    }
+
     // Player just died this frame — enter 'dying' (250ms of slow-mo, world keeps
     // simulating) before opening the death overlay.
     if (this.player.health.isDead() && this.sceneState !== 'dying' && this.sceneState !== 'dead') {
