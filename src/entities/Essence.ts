@@ -1,4 +1,4 @@
-import { Graphics } from 'pixi.js';
+import { Sprite } from 'pixi.js';
 import { Vec2 } from '../util/Vec2';
 import { Poolable } from '../util/Pool';
 
@@ -6,7 +6,8 @@ const ESSENCE_RADIUS = 6;
 const ESSENCE_LIFETIME = 10;       // seconds before despawn if uncollected
 const MAGNET_RANGE = 80;            // pull begins within this radius
 const MAGNET_MAX_SPEED = 400;       // px/s pull at 0 distance (scales linearly with proximity)
-const ESSENCE_COLOR = 0xc0a0ff;    // soft lavender — distinct from shots and enemies
+const ESSENCE_COLOR = 0xc0a0ff;    // soft lavender — tint applied to white silhouette
+const ESSENCE_SPRITE_HEIGHT = 22;
 
 export class Essence implements Poolable {
   active = false;
@@ -14,10 +15,13 @@ export class Essence implements Poolable {
   prevPos = new Vec2(0, 0);
   lifetime = 0;
   readonly radius = ESSENCE_RADIUS;
-  readonly view: Graphics;
+  readonly view: Sprite;
 
   constructor() {
-    this.view = new Graphics().circle(0, 0, ESSENCE_RADIUS).fill(0xffffff);
+    this.view = Sprite.from('/assets/art/raw/essence.png');
+    this.view.anchor.set(0.5, 0.5);
+    this.view.height = ESSENCE_SPRITE_HEIGHT;
+    this.view.scale.x = this.view.scale.y;
     this.view.tint = ESSENCE_COLOR;
     this.view.visible = false;
   }

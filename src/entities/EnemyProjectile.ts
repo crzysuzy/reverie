@@ -1,10 +1,11 @@
-import { Graphics } from 'pixi.js';
+import { Sprite } from 'pixi.js';
 import { Vec2 } from '../util/Vec2';
 import { Poolable } from '../util/Pool';
 
 const ENEMY_PROJECTILE_RADIUS = 4;
 const ENEMY_PROJECTILE_MAX_LIFETIME = 2.5;
 const ENEMY_PROJECTILE_COLOR = 0xff4040;
+const ENEMY_PROJECTILE_SPRITE_HEIGHT = 18;
 
 export class EnemyProjectile implements Poolable {
   active = false;
@@ -14,12 +15,13 @@ export class EnemyProjectile implements Poolable {
   damage = 0;
   lifetime = 0;
   readonly radius = ENEMY_PROJECTILE_RADIUS;
-  readonly view: Graphics;
+  readonly view: Sprite;
 
   constructor() {
-    this.view = new Graphics()
-      .circle(0, 0, ENEMY_PROJECTILE_RADIUS)
-      .fill(0xffffff);
+    this.view = Sprite.from('/assets/art/raw/projectile-enemy.png');
+    this.view.anchor.set(0.5, 0.5);
+    this.view.height = ENEMY_PROJECTILE_SPRITE_HEIGHT;
+    this.view.scale.x = this.view.scale.y;
     this.view.tint = ENEMY_PROJECTILE_COLOR;
     this.view.visible = false;
   }
@@ -30,6 +32,7 @@ export class EnemyProjectile implements Poolable {
     this.velocity = direction.scale(speed);
     this.damage = damage;
     this.lifetime = 0;
+    this.view.rotation = Math.atan2(direction.y, direction.x);
     this.view.visible = true;
   }
 

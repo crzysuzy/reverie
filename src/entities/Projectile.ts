@@ -1,8 +1,10 @@
-import { Graphics } from 'pixi.js';
+import { Sprite } from 'pixi.js';
 import { Vec2 } from '../util/Vec2';
 import { Poolable } from '../util/Pool';
 
 const PROJECTILE_MAX_LIFETIME = 1.2;
+/** Multiplier from logical radius to sprite height. Sprite aspect ratio handles width. */
+const PROJECTILE_SPRITE_HEIGHT_MULT = 3.0;
 
 /**
  * Stored on each projectile so per-instance behavior (size, color, pierce, etc.)
@@ -26,15 +28,14 @@ export class Projectile implements Poolable {
   pierce = false;
   homing = false;
   splitOnHit = false;
-  /** Tracked separately from view; the geometry stays at default radius and is scaled at fire time. */
   radius = 6;
   /** Enemies this projectile has already hit (only consulted when pierce=true). */
   readonly piercedIds = new Set<number>();
-  readonly view: Graphics;
+  readonly view: Sprite;
 
   constructor() {
-    this.view = new Graphics().circle(0, 0, 1).fill(0xffffff);
-    this.view.tint = 0xffe066;
+    this.view = Sprite.from('/assets/art/raw/projectile-player.png');
+    this.view.anchor.set(0.5, 0.5);
     this.view.visible = false;
   }
 
@@ -51,8 +52,10 @@ export class Projectile implements Poolable {
     this.splitOnHit = cfg.splitOnHit;
     this.piercedIds.clear();
     this.view.tint = cfg.color;
-    // Scale unit-circle geometry to actual radius (avoids re-baking geometry per shot).
-    this.view.scale.set(cfg.radius);
+    this.view.height = cfg.radius * PROJECTILE_SPRITE_HEIGHT_MULT;
+    this.view.scale.x = this.view.scale.y;
+    // Rotate so the comet points in the direction of travel.
+    this.view.rotation = Math.atan2(direction.y, direction.x);
     this.view.visible = true;
   }
 
