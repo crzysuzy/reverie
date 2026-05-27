@@ -683,8 +683,7 @@ export class GameScene implements Scene {
 
     this.runTime += dt;
 
-    // DEBUG: boss spawn lowered for M7.4 visual testing. Restore to 390 (6:30) before M7.9.
-    if (this.runTime >= 5 && this.boss === null) {
+    if (this.runTime >= 390 && this.boss === null) {
       this.spawnBoss();
     }
 
